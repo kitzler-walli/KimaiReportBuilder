@@ -1,0 +1,96 @@
+{% extends 'base.html.twig' %}
+
+{% block page_title %}{{ 'report_builder.title'|trans }}{% endblock %}
+
+{% block breadcrumb %}
+    {% from "macros/breadcrumb.html.twig" import breadcrumb %}
+    {{ breadcrumb({
+        ('menu.reporting'|trans): path('reporting'),
+        ('report_builder.title'|trans): '#'
+    }) }}
+{% endblock %}
+
+{% block main %}
+    <div class="card mb-3">
+        <div class="card-header">
+            <h3 class="card-title">{{ 'report_builder.title'|trans }}</h3>
+            {% if canCreate %}
+                <div class="card-actions">
+                    <a href="{{ path('report_builder_create') }}" class="btn btn-primary">{{ icon('create', true) }} {{ 'report_builder.create'|trans }}</a>
+                </div>
+            {% endif %}
+        </div>
+        {% if rows is empty %}
+            <div class="card-body">
+                <p class="text-secondary mb-0">{{ 'report_builder.empty'|trans }}</p>
+            </div>
+        {% else %}
+            <div class="table-responsive">
+                <table class="table table-vcenter card-table table-hover">
+                    <thead>
+                        <tr>
+                            <th>{{ 'name'|trans }}</th>
+                            <th class="d-none d-md-table-cell">{{ 'report_builder.field.date_range'|trans }}</th>
+                            <th class="d-none d-md-table-cell">{{ 'report_builder.section.grouping'|trans }}</th>
+                            <th class="d-none d-sm-table-cell">{{ 'report_builder.field.visibility'|trans }}</th>
+                            <th class="w-1"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in rows %}
+                            {% set report = row.report %}
+                            <tr>
+                                <td>
+                                    <a href="{{ path('report_builder_view', {'id': report.id}) }}"><strong>{{ report.name }}</strong></a>
+                                    {% if report.description is not empty %}
+                                        <div class="text-secondary small">{{ report.description|u.truncate(120, '…') }}</div>
+                                    {% endif %}
+                                    {% if not row.own and report.owner is not null %}
+                                        <div class="text-secondary small">{{ 'report_builder.shared_by'|trans({'%name%': report.owner.displayName}) }}</div>
+                                    {% endif %}
+                                </td>
+                                <td class="d-none d-md-table-cell">
+                                    {% if row.settings.dateRange == 'custom' and row.settings.begin is not null and row.settings.end is not null %}
+                                        {{ row.settings.begin|date_short }} – {{ row.settings.end|date_short }}
+                                    {% else %}
+                                        {{ ('report_builder.range.' ~ row.settings.dateRange)|trans }}
+                                    {% endif %}
+                                </td>
+                                <td class="d-none d-md-table-cell">
+                                    {% for group in row.settings.groups %}
+                                        {{ ('report_builder.group.' ~ group)|trans }}{% if not loop.last %} › {% endif %}
+                                    {% else %}
+                                        –
+                                    {% endfor %}
+                                </td>
+                                <td class="d-none d-sm-table-cell">
+                                    {{ ('report_builder.visibility.' ~ report.visibility)|trans }}
+                                    {% if report.visibility == 'teams' %}
+                                        <div class="text-secondary small">{{ report.teams|map(t => t.name)|join(', ') }}</div>
+                                    {% endif %}
+                                </td>
+                                <td class="text-nowrap">
+                                    {% if row.canEdit %}
+                                        <a href="{{ path('report_builder_edit', {'id': report.id}) }}" class="btn btn-icon" title="{{ 'edit'|trans }}">{{ icon('edit', true) }}</a>
+                                    {% endif %}
+                                    {% if canCreate %}
+                                        <form method="post" action="{{ path('report_builder_duplicate', {'id': report.id}) }}" class="d-inline">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('report_builder_action') }}">
+                                            <button type="submit" class="btn btn-icon" title="{{ 'report_builder.action.duplicate'|trans }}">{{ icon('copy', true) }}</button>
+                                        </form>
+                                    {% endif %}
+                                    {% if row.canEdit %}
+                                        <form method="post" action="{{ path('report_builder_delete', {'id': report.id}) }}" class="d-inline" onsubmit="return confirm('{{ 'confirm.delete'|trans|e('js') }}');">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('report_builder_action') }}">
+                                            <button type="submit" class="btn btn-icon text-danger" title="{{ 'delete'|trans }}">{{ icon('delete', true) }}</button>
+                                        </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

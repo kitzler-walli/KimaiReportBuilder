@@ -1,0 +1,217 @@
+{% extends 'base.html.twig' %}
+
+{% set columnCount = 2 + (result.showRevenue ? 1 : 0) + (result.showCost ? 1 : 0) + (result.showProfit ? 1 : 0) %}
+
+{% block page_title %}{{ report.name }}{% endblock %}
+
+{% block breadcrumb %}
+    {% from "macros/breadcrumb.html.twig" import breadcrumb %}
+    {{ breadcrumb({
+        ('menu.reporting'|trans): path('reporting'),
+        ('report_builder.title'|trans): path('report_builder_index'),
+        (report.name): '#'
+    }) }}
+{% endblock %}
+
+{% block stylesheets %}
+    {{ parent() }}
+    {% if chart is not null %}
+        {{ encore_entry_link_tags('chart') }}
+    {% endif %}
+    <style>
+        .report-builder-table td.rb-label { white-space: normal; }
+        .report-builder-table tr.rb-level-0 > td { font-weight: 600; }
+        .report-builder-table tr.rb-entry > td { color: var(--tblr-secondary); font-size: .875em; }
+        .report-builder-table .rb-dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; margin-right: .4rem; }
+        .report-builder-table td.rb-num, .report-builder-table th.rb-num { text-align: right; white-space: nowrap; }
+    </style>
+{% endblock %}
+
+{% block head %}
+    {{ parent() }}
+    {% if chart is not null %}
+        {{ encore_entry_script_tags('chart') }}
+    {% endif %}
+{% endblock %}
+
+{% block main %}
+    <div class="card mb-3">
+        <div class="card-body">
+            <form method="get" action="{{ path('report_builder_view', {'id': report.id}) }}" class="row g-2 align-items-end" id="report-builder-range">
+                <div class="col-auto">
+                    <label class="form-label" for="rb-range">{{ 'report_builder.field.date_range'|trans }}</label>
+                    <select name="range" id="rb-range" class="form-select">
+                        {% for option in ranges %}
+                            <option value="{{ option }}" {% if option == range %}selected{% endif %}>{{ ('report_builder.range.' ~ option)|trans }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-auto rb-custom">
+                    <label class="form-label" for="rb-begin">{{ 'begin'|trans }}</label>
+                    <input type="date" name="begin" id="rb-begin" class="form-control" value="{{ result.begin|date('Y-m-d', false) }}">
+                </div>
+                <div class="col-auto rb-custom">
+                    <label class="form-label" for="rb-end">{{ 'end'|trans }}</label>
+                    <input type="date" name="end" id="rb-end" class="form-control" value="{{ result.end|date('Y-m-d', false) }}">
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-primary">{{ 'report_builder.action.show'|trans }}</button>
+                </div>
+                <div class="col-auto ms-auto">
+                    <div class="btn-list">
+                        {% for format in ['xlsx', 'csv', 'pdf'] %}
+                            <a class="btn" href="{{ path('report_builder_export', {'id': report.id, 'format': format}|merge(range_params)) }}">{{ icon('download', true) }} {{ format|upper }}</a>
+                        {% endfor %}
+                        {% if canEdit %}
+                            <a class="btn" href="{{ path('report_builder_edit', {'id': report.id}) }}">{{ icon('edit', true) }} {{ 'edit'|trans }}</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if result.moneyHidden %}
+        <div class="alert alert-info">{{ 'report_builder.notice.money_hidden'|trans }}</div>
+    {% endif %}
+    {% if result.usersRestricted %}
+        <div class="alert alert-info">{{ 'report_builder.notice.users_restricted'|trans }}</div>
+    {% endif %}
+    {% if result.entriesTruncated %}
+        <div class="alert alert-warning">{{ 'report_builder.notice.entries_truncated'|trans }}</div>
+    {% endif %}
+
+    {% if chart is not null and not result.empty %}
+        <div class="card mb-3">
+            <div class="card-body">
+                <div style="position: relative; height: {{ chart.type == 'pie' ? '340px' : '300px' }};">
+                    <canvas id="report-builder-chart"></canvas>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="card mb-3">
+        <div class="card-header">
+            <h3 class="card-title">
+                {{ report.name }}
+                <span class="text-secondary fw-normal ms-2">{{ result.begin|date_short }} – {{ result.end|date_short }}</span>
+            </h3>
+        </div>
+        {% if report.description is not empty %}
+            <div class="card-body pb-0 text-secondary">{{ report.description|nl2br }}</div>
+        {% endif %}
+        {% if result.empty %}
+            <div class="card-body">
+                <p class="text-secondary mb-0">{{ 'report_builder.no_data'|trans }}</p>
+            </div>
+        {% else %}
+            <div class="table-responsive">
+                <table class="table table-vcenter card-table report-builder-table">
+                    <thead>
+                        <tr>
+                            <th>
+                                {% for group in result.groups %}
+                                    {{ ('report_builder.group.' ~ group)|trans }}{% if not loop.last %} › {% endif %}
+                                {% else %}
+                                    {{ 'report_builder.column.entries'|trans }}
+                                {% endfor %}
+                            </th>
+                            <th class="rb-num">{{ 'duration'|trans }}</th>
+                            {% if result.showRevenue %}<th class="rb-num">{{ 'report_builder.column.revenue'|trans }}</th>{% endif %}
+                            {% if result.showCost %}<th class="rb-num">{{ 'report_builder.column.cost'|trans }}</th>{% endif %}
+                            {% if result.showProfit %}<th class="rb-num">{{ 'report_builder.column.profit'|trans }}</th>{% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for group in result.flatGroups %}
+                            <tr class="rb-level-{{ group.level }}">
+                                <td class="rb-label" style="padding-left: {{ 1 + group.level * 1.5 }}rem">
+                                    {% if group.color is not empty %}<span class="rb-dot" style="background-color: {{ group.color }}"></span>{% endif %}
+                                    {%- if group.type in ['billable', 'exported'] -%}
+                                        {{ ('report_builder.group.' ~ group.type)|trans }}: {{ (group.key == '1' ? 'yes' : 'no')|trans }}
+                                    {%- else -%}
+                                        {{ group.label }}
+                                    {%- endif -%}
+                                </td>
+                                <td class="rb-num">{{ group.duration|duration }}</td>
+                                {% if result.showRevenue %}<td class="rb-num">{{ include('@ReportBuilder/_money.html.twig', {'value': group.revenue, 'currency': group.currency}) }}</td>{% endif %}
+                                {% if result.showCost %}<td class="rb-num">{{ include('@ReportBuilder/_money.html.twig', {'value': group.cost, 'currency': group.currency}) }}</td>{% endif %}
+                                {% if result.showProfit %}<td class="rb-num">{{ include('@ReportBuilder/_money.html.twig', {'value': group.profit, 'currency': group.currency}) }}</td>{% endif %}
+                            </tr>
+                            {% if result.showEntries %}
+                                {{ include('@ReportBuilder/_entries.html.twig', {'entries': group.entries, 'level': group.level + 1}) }}
+                            {% endif %}
+                        {% endfor %}
+                        {% if result.showEntries and result.groups is empty %}
+                            {{ include('@ReportBuilder/_entries.html.twig', {'entries': result.root.entries, 'level': 0}) }}
+                        {% endif %}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th>{{ 'report_builder.total'|trans }}</th>
+                            <th class="rb-num">{{ result.root.duration|duration }}</th>
+                            {% if result.showRevenue %}<th class="rb-num">{{ include('@ReportBuilder/_money.html.twig', {'value': result.root.revenue, 'currency': result.root.currency}) }}</th>{% endif %}
+                            {% if result.showCost %}<th class="rb-num">{{ include('@ReportBuilder/_money.html.twig', {'value': result.root.cost, 'currency': result.root.currency}) }}</th>{% endif %}
+                            {% if result.showProfit %}<th class="rb-num">{{ include('@ReportBuilder/_money.html.twig', {'value': result.root.profit, 'currency': result.root.currency}) }}</th>{% endif %}
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <div class="card-footer text-secondary small">
+                {{ 'report_builder.footer.entries'|trans({'%count%': result.root.entryCount}) }}
+                {% if result.rounding > 0 %} · {{ 'report_builder.notice.rounding'|trans({'%minutes%': result.rounding}) }}{% endif %}
+                {% if result.hasMoney and result.root.hasMixedCurrencies %} · {{ 'report_builder.notice.mixed_currencies'|trans }}{% endif %}
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}
+
+{% block javascripts %}
+    {{ parent() }}
+    <script type="text/javascript">
+        document.addEventListener('kimai.initialized', function () {
+            const range = document.getElementById('rb-range');
+            const toggle = function () {
+                document.querySelectorAll('#report-builder-range .rb-custom').forEach(function (element) {
+                    element.style.display = range.value === 'custom' ? '' : 'none';
+                });
+            };
+            range.addEventListener('change', toggle);
+            toggle();
+
+            {% if chart is not null and not result.empty %}
+            const labels = {{ chart.labels|json_encode|raw }};
+            const hours = {{ chart.hours|json_encode|raw }};
+            const given = {{ chart.colors|json_encode|raw }};
+            const yesNo = { '1': {{ 'yes'|trans|json_encode|raw }}, '0': {{ 'no'|trans|json_encode|raw }} };
+            const groupType = {{ chart.groupType|json_encode|raw }};
+            const palette = ['#206bc4', '#2fb344', '#f59f00', '#d63939', '#ae3ec9', '#17a2b8', '#f76707', '#74b816', '#4263eb', '#d6336c', '#0ca678', '#667382'];
+            const shown = labels.map(function (label) {
+                return (groupType === 'billable' || groupType === 'exported') ? (yesNo[label] || label) : label;
+            });
+            const colors = given.map(function (color, index) {
+                return color || palette[index % palette.length];
+            });
+            const isPie = {{ (chart.type == 'pie')|json_encode|raw }};
+            new Chart(document.getElementById('report-builder-chart').getContext('2d'), {
+                type: isPie ? 'doughnut' : 'bar',
+                data: {
+                    labels: shown,
+                    datasets: [{
+                        label: {{ 'report_builder.column.hours'|trans|json_encode|raw }},
+                        data: hours,
+                        backgroundColor: colors
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: isPie, position: 'right' } },
+                    scales: isPie ? {} : { y: { beginAtZero: true } }
+                }
+            });
+            {% endif %}
+        });
+    </script>
+{% endblock %}

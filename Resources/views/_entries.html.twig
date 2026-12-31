@@ -1,0 +1,16 @@
+{# entries, level #}
+{% for entry in entries %}
+    <tr class="rb-entry">
+        <td class="rb-label" style="padding-left: {{ 1 + level * 1.5 }}rem">
+            {{ entry.dayLabel }} {{ entry.from }}–{{ entry.to }}
+            · {{ entry.user }} · {{ entry.project }} · {{ entry.activity }}
+            {% if result.showDescriptions and entry.description is not empty %}
+                <div>{{ entry.description|nl2br }}</div>
+            {% endif %}
+        </td>
+        <td class="rb-num">{{ entry.duration|duration }}</td>
+        {% if result.showRevenue %}<td class="rb-num">{{ include('@ReportBuilder/_money.html.twig', {'value': entry.revenue, 'currency': entry.currency}) }}</td>{% endif %}
+        {% if result.showCost %}<td class="rb-num">{{ include('@ReportBuilder/_money.html.twig', {'value': entry.cost, 'currency': entry.currency}) }}</td>{% endif %}
+        {% if result.showProfit %}<td class="rb-num">{{ include('@ReportBuilder/_money.html.twig', {'value': entry.revenue - entry.cost, 'currency': entry.currency}) }}</td>{% endif %}
+    </tr>
+{% endfor %}

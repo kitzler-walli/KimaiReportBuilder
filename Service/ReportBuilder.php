@@ -1,0 +1,489 @@
+<?php
+
+namespace KimaiPlugin\ReportBuilderBundle\Service;
+
+use App\Entity\Activity;
+use App\Entity\Customer;
+use App\Entity\Project;
+use App\Entity\User;
+use App\Repository\Query\TimesheetQuery;
+use App\Repository\TimesheetRepository;
+use App\Timesheet\DateTimeFactory;
+use Doctrine\ORM\AbstractQuery;
+use Doctrine\ORM\EntityManagerInterface;
+use KimaiPlugin\ReportBuilderBundle\Model\ReportGroup;
+use KimaiPlugin\ReportBuilderBundle\Model\ReportResult;
+use KimaiPlugin\ReportBuilderBundle\Model\ReportSettings;
+use Symfony\Bundle\SecurityBundle\Security;
+
+/**
+ * Calculates a report for one viewer.
+ *
+ * The time entries are selected through Kimai's own timesheet query, so the team restrictions for
+ * customers, projects and activities apply exactly as in the timesheet listings. On top of that the
+ * viewer only gets the users he may see, and rates only with the matching permission.
+ */
+final class ReportBuilder
+{
+    /** above this number the single entries are not listed any more (the totals stay complete) */
+    public const MAX_LISTED_ENTRIES = 2000;
+
+    public function __construct(
+        private readonly TimesheetRepository $timesheetRepository,
+        private readonly EntityManagerInterface $entityManager,
+        private readonly DateRangeResolver $dateRangeResolver,
+        private readonly Security $security,
+    ) {
+    }
+
+    /**
+     * @param string|null $rangeOverride one of ReportSettings::RANGES, to look at another period without changing the report
+     */
+    public function build(
+        ReportSettings $settings,
+        User $viewer,
+        DateTimeFactory $dateFactory,
+        string $locale,
+        ?string $rangeOverride = null,
+        ?\DateTimeInterface $beginOverride = null,
+        ?\DateTimeInterface $endOverride = null,
+    ): ReportResult {
+        if ($rangeOverride !== null && \in_array($rangeOverride, ReportSettings::RANGES, true)) {
+            [$begin, $end] = $this->dateRangeResolver->resolve($rangeOverride, $beginOverride, $endOverride, $dateFactory);
+        } else {
+            [$begin, $end] = $this->dateRangeResolver->resolve($settings->dateRange, $settings->begin, $settings->end, $dateFactory);
+        }
+
+        $groups = ReportSettings::cleanGroups($settings->groups);
+        $canSeeOthers = $this->security->isGranted('view_other_timesheet');
+        $canSeeRates = $this->security->isGranted($canSeeOthers ? 'view_rate_other_timesheet' : 'view_rate_own_timesheet');
+
+        $wantsMoney = $settings->showRevenue || $settings->showCost || $settings->showProfit;
+        $showRevenue = $canSeeRates && $settings->showRevenue;
+        $showCost = $canSeeRates && $settings->showCost;
+        $showProfit = $canSeeRates && $settings->showProfit;
+
+        $root = new ReportGroup('total', 'total', '', -1);
+        $usersRestricted = false;
+        $truncated = false;
+
+        $users = $this->resolveUsers($settings, $viewer, $canSeeOthers, $usersRestricted);
+
+        // null = the viewer may not see any of the requested users, so the report stays empty
+        if ($users !== null) {
+            $query = new TimesheetQuery();
+            $query->setCurrentUser($viewer);
+            $query->setBegin($begin);
+            $query->setEnd($end);
+            $query->setState(TimesheetQuery::STATE_STOPPED);
+
+            foreach ($users as $user) {
+                $query->addUser($user);
+            }
+
+            if ($settings->customers !== []) {
+                $query->setCustomers($settings->customers);
+            }
+            if ($settings->projects !== []) {
+                $query->setProjects($settings->projects);
+            }
+            if ($settings->activities !== []) {
+                $query->setActivities($settings->activities);
+            }
+            if ($settings->billable !== ReportSettings::FILTER_ALL) {
+                $query->setBillable($settings->billable === ReportSettings::FILTER_YES);
+            }
+            if ($settings->exported === ReportSettings::FILTER_YES) {
+                $query->setExported(TimesheetQuery::STATE_EXPORTED);
+            } elseif ($settings->exported === ReportSettings::FILTER_NO) {
+                $query->setExported(TimesheetQuery::STATE_NOT_EXPORTED);
+            }
+
+            $rows = $this->fetchRows($query, $settings->showEntries && $settings->showDescriptions);
+            $truncated = $this->aggregate($root, $rows, $groups, $settings, $locale, $showRevenue || $showCost || $showProfit);
+        }
+
+        return new ReportResult(
+            $root,
+            $begin,
+            $end,
+            $groups,
+            $settings->showEntries && !$truncated,
+            $settings->showDescriptions,
+            $showRevenue,
+            $showCost,
+            $showProfit,
+            $settings->rounding,
+            $wantsMoney && !$canSeeRates,
+            $usersRestricted,
+            $truncated,
+        );
+    }
+
+    /**
+     * Which users have to be queried.
+     *
+     * @return User[]|null empty array = no user filter (viewer sees everything), null = nothing to show
+     */
+    private function resolveUsers(ReportSettings $settings, User $viewer, bool $canSeeOthers, bool &$restricted): ?array
+    {
+        $requested = [];
+        foreach ($settings->users as $user) {
+            $requested[(int) $user->getId()] = $user;
+        }
+        foreach ($settings->teams as $team) {
+            foreach ($team->getUsers() as $user) {
+                $requested[(int) $user->getId()] = $user;
+            }
+        }
+
+        if ($canSeeOthers && $viewer->canSeeAllData()) {
+            return array_values($requested);
+        }
+
+        // everybody else: himself, and as teamlead the members of his teams
+        $allowed = [(int) $viewer->getId() => $viewer];
+        if ($canSeeOthers) {
+            foreach ($viewer->getTeams() as $team) {
+                if ($viewer->isTeamleadOf($team)) {
+                    foreach ($team->getUsers() as $user) {
+                        $allowed[(int) $user->getId()] = $user;
+                    }
+                }
+            }
+        }
+
+        if ($requested === []) {
+            // the report asks for "all users": the viewer gets the part he is allowed to see
+            return array_values($allowed);
+        }
+
+        $visible = array_intersect_key($requested, $allowed);
+        $restricted = \count($visible) < \count($requested);
+
+        return $visible === [] ? null : array_values($visible);
+    }
+
+    /**
+     * Loads the matching time entries as plain rows instead of entities, which keeps reports over long periods cheap.
+     *
+     * @return iterable<array<string, mixed>>
+     */
+    private function fetchRows(TimesheetQuery $query, bool $withDescription): iterable
+    {
+        $qb = $this->timesheetRepository->getQueryBuilderForQuery($query);
+
+        // the repository only joins what its filters need
+        $aliases = $qb->getAllAliases();
+        if (!\in_array('p', $aliases, true)) {
+            $qb->leftJoin('t.project', 'p');
+        }
+
+        $qb->resetDQLPart('select');
+        $qb->resetDQLPart('orderBy');
+        $qb->select(
+            't.id AS id',
+            'IDENTITY(t.user) AS userId',
+            'IDENTITY(t.project) AS projectId',
+            'IDENTITY(p.customer) AS customerId',
+            'IDENTITY(t.activity) AS activityId',
+            't.date AS day',
+            't.begin AS beginAt',
+            't.end AS endAt',
+            't.duration AS duration',
+            't.rate AS rate',
+            't.internalRate AS internalRate',
+            't.billable AS billable',
+            't.exported AS exported',
+            't.timezone AS timezone'
+        );
+        if ($withDescription) {
+            $qb->addSelect('t.description AS description');
+        }
+        $qb->orderBy('t.begin', 'ASC')->addOrderBy('t.id', 'ASC');
+        $qb->setMaxResults(null);
+
+        return $qb->getQuery()->toIterable([], AbstractQuery::HYDRATE_ARRAY);
+    }
+
+    /**
+     * @param iterable<array<string, mixed>> $rows
+     * @param string[] $groups
+     * @return bool whether the single entries had to be dropped because there are too many
+     */
+    private function aggregate(ReportGroup $root, iterable $rows, array $groups, ReportSettings $settings, string $locale, bool $withMoney): bool
+    {
+        $listEntries = $settings->showEntries;
+        $truncated = false;
+        $step = $settings->rounding * 60;
+        $ids = ['customer' => [], 'project' => [], 'activity' => [], 'user' => []];
+        /** @var ReportGroup[] $leaves */
+        $leaves = [];
+
+        foreach ($rows as $row) {
+            $duration = (int) ($row['duration'] ?? 0);
+            if ($step > 0 && $duration > 0) {
+                $duration = (int) (ceil($duration / $step) * $step);
+            }
+            $revenue = (float) ($row['rate'] ?? 0.0);
+            $cost = (float) ($row['internalRate'] ?? 0.0);
+            $customerId = (int) ($row['customerId'] ?? 0);
+
+            foreach (array_keys($ids) as $type) {
+                $ids[$type][(int) ($row[$type . 'Id'] ?? 0)] = true;
+            }
+
+            $path = [$root];
+            $node = $root;
+            foreach ($groups as $level => $type) {
+                $key = $this->groupKey($type, $row);
+                if (!isset($node->children[$key])) {
+                    $node->children[$key] = new ReportGroup($type, $key, '', $level);
+                }
+                $node = $node->children[$key];
+                $path[] = $node;
+            }
+
+            foreach ($path as $group) {
+                $group->duration += $duration;
+                $group->revenue += $revenue;
+                $group->cost += $cost;
+                ++$group->entryCount;
+                // the currency is resolved from the customer once all rows are read
+                $group->currencies['#' . $customerId] = true;
+            }
+
+            if ($listEntries) {
+                if ($root->entryCount > self::MAX_LISTED_ENTRIES) {
+                    $listEntries = false;
+                    $truncated = true;
+                    foreach ($leaves as $leaf) {
+                        $leaf->entries = [];
+                    }
+                    $leaves = [];
+                } else {
+                    $node->entries[] = $this->entry($row, $duration, $revenue, $cost);
+                    $leaves[spl_object_id($node)] = $node;
+                }
+            }
+        }
+
+        $names = $this->loadNames($ids);
+        $this->finish($root, $names, $locale, $withMoney);
+
+        return $truncated;
+    }
+
+    /**
+     * The values of one time entry as they are listed in the report, times in the timezone they were recorded in.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function entry(array $row, int $duration, float $revenue, float $cost): array
+    {
+        $timezone = null;
+        if (\is_string($row['timezone'] ?? null) && $row['timezone'] !== '') {
+            try {
+                $timezone = new \DateTimeZone($row['timezone']);
+            } catch (\Exception) {
+                $timezone = null;
+            }
+        }
+
+        $time = static function (mixed $value) use ($timezone): string {
+            if (!($value instanceof \DateTimeInterface)) {
+                return '';
+            }
+            $value = \DateTimeImmutable::createFromInterface($value);
+
+            return ($timezone === null ? $value : $value->setTimezone($timezone))->format('H:i');
+        };
+
+        $day = $row['day'] ?? null;
+
+        return [
+            'id' => (int) $row['id'],
+            'day' => $day instanceof \DateTimeInterface ? $day->format('Y-m-d') : '',
+            'dayLabel' => '',
+            'from' => $time($row['beginAt'] ?? null),
+            'to' => $time($row['endAt'] ?? null),
+            'userId' => (int) ($row['userId'] ?? 0),
+            'customerId' => (int) ($row['customerId'] ?? 0),
+            'projectId' => (int) ($row['projectId'] ?? 0),
+            'activityId' => (int) ($row['activityId'] ?? 0),
+            'user' => '',
+            'customer' => '',
+            'project' => '',
+            'activity' => '',
+            'currency' => null,
+            'duration' => $duration,
+            'revenue' => $revenue,
+            'cost' => $cost,
+            'billable' => (bool) $row['billable'],
+            'exported' => (bool) $row['exported'],
+            'description' => \is_string($row['description'] ?? null) ? $row['description'] : '',
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function groupKey(string $type, array $row): string
+    {
+        $date = $row['day'] ?? null;
+        if (!($date instanceof \DateTimeInterface)) {
+            $date = ($row['beginAt'] ?? null) instanceof \DateTimeInterface ? $row['beginAt'] : new \DateTimeImmutable('1970-01-01');
+        }
+
+        return match ($type) {
+            ReportSettings::GROUP_DAY => $date->format('Y-m-d'),
+            ReportSettings::GROUP_WEEK => $date->format('o-W'),
+            ReportSettings::GROUP_MONTH => $date->format('Y-m'),
+            ReportSettings::GROUP_YEAR => $date->format('Y'),
+            ReportSettings::GROUP_BILLABLE => ((bool) $row['billable']) ? '1' : '0',
+            ReportSettings::GROUP_EXPORTED => ((bool) $row['exported']) ? '1' : '0',
+            default => (string) (int) ($row[$type . 'Id'] ?? 0),
+        };
+    }
+
+    /**
+     * Names, colors and currencies of everything that shows up in the report, in four small queries.
+     *
+     * @param array<string, array<int, true>> $ids
+     * @return array<string, array<int, array{name: string, color: ?string, currency?: ?string}>>
+     */
+    private function loadNames(array $ids): array
+    {
+        $names = ['customer' => [], 'project' => [], 'activity' => [], 'user' => []];
+        $classes = ['customer' => Customer::class, 'project' => Project::class, 'activity' => Activity::class];
+
+        foreach ($classes as $type => $class) {
+            $list = array_keys($ids[$type]);
+            if ($list === []) {
+                continue;
+            }
+            $select = $type === 'customer' ? 'e.id, e.name, e.color, e.currency' : 'e.id, e.name, e.color';
+            $rows = $this->entityManager->createQuery('SELECT ' . $select . ' FROM ' . $class . ' e WHERE e.id IN (:ids)')
+                ->setParameter('ids', $list)
+                ->getArrayResult();
+            foreach ($rows as $row) {
+                $names[$type][(int) $row['id']] = [
+                    'name' => (string) $row['name'],
+                    'color' => $row['color'] ?? null,
+                    'currency' => $row['currency'] ?? null,
+                ];
+            }
+        }
+
+        $list = array_keys($ids['user']);
+        if ($list !== []) {
+            $rows = $this->entityManager->createQuery('SELECT e.id, e.alias, e.username, e.color FROM ' . User::class . ' e WHERE e.id IN (:ids)')
+                ->setParameter('ids', $list)
+                ->getArrayResult();
+            foreach ($rows as $row) {
+                $alias = \is_string($row['alias'] ?? null) ? trim($row['alias']) : '';
+                $names['user'][(int) $row['id']] = [
+                    'name' => $alias !== '' ? $alias : (string) $row['username'],
+                    'color' => $row['color'] ?? null,
+                ];
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * Labels, currencies and sorting for the whole tree.
+     *
+     * @param array<string, array<int, array{name: string, color: ?string, currency?: ?string}>> $names
+     */
+    private function finish(ReportGroup $group, array $names, string $locale, bool $withMoney): void
+    {
+        $currencies = [];
+        foreach (array_keys($group->currencies) as $marker) {
+            $currency = $names['customer'][(int) substr((string) $marker, 1)]['currency'] ?? null;
+            if ($withMoney && \is_string($currency) && $currency !== '') {
+                $currencies[$currency] = true;
+            }
+        }
+        $group->currencies = $currencies;
+
+        foreach ($group->entries as $index => $entry) {
+            foreach (['user', 'customer', 'project', 'activity'] as $type) {
+                $entry[$type] = $names[$type][$entry[$type . 'Id']]['name'] ?? '';
+            }
+            $entry['currency'] = $names['customer'][$entry['customerId']]['currency'] ?? null;
+            $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $entry['day']);
+            $entry['dayLabel'] = $date === false ? $entry['day'] : $this->formatDate($date, $locale);
+            $group->entries[$index] = $entry;
+        }
+
+        foreach ($group->children as $child) {
+            $this->label($child, $names, $locale);
+            $this->finish($child, $names, $locale, $withMoney);
+        }
+
+        if ($group->children !== []) {
+            $first = reset($group->children);
+            if (\in_array($first->type, [ReportSettings::GROUP_CUSTOMER, ReportSettings::GROUP_PROJECT, ReportSettings::GROUP_ACTIVITY, ReportSettings::GROUP_USER], true)) {
+                uasort($group->children, static fn (ReportGroup $a, ReportGroup $b) => strnatcasecmp($a->label, $b->label) ?: strcmp($a->key, $b->key));
+            } elseif (\in_array($first->type, [ReportSettings::GROUP_BILLABLE, ReportSettings::GROUP_EXPORTED], true)) {
+                krsort($group->children, SORT_STRING);
+            } else {
+                ksort($group->children, SORT_STRING);
+            }
+        }
+    }
+
+    /**
+     * @param array<string, array<int, array{name: string, color: ?string, currency?: ?string}>> $names
+     */
+    private function label(ReportGroup $group, array $names, string $locale): void
+    {
+        switch ($group->type) {
+            case ReportSettings::GROUP_DAY:
+                $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $group->key);
+                $group->label = $date === false ? $group->key : $this->formatDate($date, $locale, 'EEE, ');
+                break;
+
+            case ReportSettings::GROUP_WEEK:
+                [$year, $week] = explode('-', $group->key);
+                $monday = (new \DateTimeImmutable('today'))->setISODate((int) $year, (int) $week, 1);
+                $group->label = \sprintf('%s / %s (%s – %s)', $week, $year, $this->formatDate($monday, $locale), $this->formatDate($monday->modify('+6 days'), $locale));
+                break;
+
+            case ReportSettings::GROUP_MONTH:
+                $date = \DateTimeImmutable::createFromFormat('!Y-m', $group->key);
+                $formatter = new \IntlDateFormatter($locale, \IntlDateFormatter::NONE, \IntlDateFormatter::NONE, 'UTC', null, 'LLLL y');
+                $formatted = $date === false ? false : $formatter->format($date);
+                $group->label = $formatted === false ? $group->key : $formatted;
+                break;
+
+            case ReportSettings::GROUP_YEAR:
+            case ReportSettings::GROUP_BILLABLE:
+            case ReportSettings::GROUP_EXPORTED:
+                // yes/no is translated in the templates
+                $group->label = $group->key;
+                break;
+
+            default:
+                $entry = $names[$group->type][(int) $group->key] ?? null;
+                $group->label = $entry['name'] ?? ('#' . $group->key);
+                $group->color = $entry['color'] ?? null;
+        }
+    }
+
+    private function formatDate(\DateTimeInterface $date, string $locale, string $prefixPattern = ''): string
+    {
+        $formatter = new \IntlDateFormatter($locale, \IntlDateFormatter::MEDIUM, \IntlDateFormatter::NONE, 'UTC');
+        if ($prefixPattern !== '') {
+            $formatter->setPattern($prefixPattern . $formatter->getPattern());
+        }
+        // the dates are calendar days without a timezone, so they are formatted as they are
+        $utc = new \DateTimeImmutable($date->format('Y-m-d') . ' 00:00:00', new \DateTimeZone('UTC'));
+        $formatted = $formatter->format($utc);
+
+        return $formatted === false ? $date->format('Y-m-d') : $formatted;
+    }
+}

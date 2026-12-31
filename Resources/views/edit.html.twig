@@ -1,0 +1,102 @@
+{% extends 'base.html.twig' %}
+
+{% block page_title %}{{ 'report_builder.title'|trans }}{% endblock %}
+
+{% block breadcrumb %}
+    {% from "macros/breadcrumb.html.twig" import breadcrumb %}
+    {{ breadcrumb({
+        ('menu.reporting'|trans): path('reporting'),
+        ('report_builder.title'|trans): path('report_builder_index'),
+        ((report.id is null ? 'report_builder.create' : 'edit')|trans): '#'
+    }) }}
+{% endblock %}
+
+{% block main %}
+    {% set formOptions = {
+        'title': (report.id is null ? 'report_builder.create'|trans : report.name),
+        'form': form,
+        'back': (report.id is null ? path('report_builder_index') : path('report_builder_view', {'id': report.id})),
+        'reset': false
+    } %}
+    {% embed 'default/_form.html.twig' with formOptions %}
+        {% block form_body %}
+            {% set s = form.settingsModel %}
+            <div class="row">
+                <div class="col-md-6">{{ form_row(form.name) }}</div>
+                <div class="col-md-6">{{ form_row(form.description, {'attr': {'rows': 1}}) }}</div>
+            </div>
+
+            <h4 class="mt-3">{{ 'report_builder.section.data'|trans }}</h4>
+            <div class="row">
+                <div class="col-md-4">{{ form_row(s.dateRange) }}</div>
+                <div class="col-md-4 report-builder-custom-range">{{ form_row(s.begin) }}</div>
+                <div class="col-md-4 report-builder-custom-range">{{ form_row(s.end) }}</div>
+            </div>
+            <div class="row">
+                <div class="col-md-4">{{ form_row(s.customers) }}</div>
+                <div class="col-md-4">{{ form_row(s.projects) }}</div>
+                <div class="col-md-4">{{ form_row(s.activities) }}</div>
+            </div>
+            <div class="row">
+                <div class="col-md-4">{{ form_row(s.users) }}</div>
+                <div class="col-md-4">{{ form_row(s.teams) }}</div>
+                <div class="col-md-2">{{ form_row(s.billable) }}</div>
+                <div class="col-md-2">{{ form_row(s.exported) }}</div>
+            </div>
+
+            <h4 class="mt-3">{{ 'report_builder.section.grouping'|trans }}</h4>
+            <p class="text-secondary">{{ 'report_builder.help.grouping'|trans }}</p>
+            <div class="row">
+                <div class="col-md-3">{{ form_row(s.group1) }}</div>
+                <div class="col-md-3">{{ form_row(s.group2) }}</div>
+                <div class="col-md-3">{{ form_row(s.group3) }}</div>
+                <div class="col-md-3">{{ form_row(s.group4) }}</div>
+            </div>
+
+            <h4 class="mt-3">{{ 'report_builder.section.display'|trans }}</h4>
+            <div class="row">
+                <div class="col-md-4">
+                    {{ form_row(s.showEntries) }}
+                    {{ form_row(s.showDescriptions) }}
+                </div>
+                <div class="col-md-4">
+                    {{ form_row(s.showRevenue) }}
+                    {{ form_row(s.showCost) }}
+                    {{ form_row(s.showProfit) }}
+                </div>
+                <div class="col-md-4">
+                    {{ form_row(s.rounding) }}
+                    {{ form_row(s.chart) }}
+                </div>
+            </div>
+
+            <h4 class="mt-3">{{ 'report_builder.section.sharing'|trans }}</h4>
+            <div class="row">
+                <div class="col-md-6">{{ form_row(form.visibility) }}</div>
+                <div class="col-md-6 report-builder-teams">{{ form_row(form.teams) }}</div>
+            </div>
+            {{ form_rest(form) }}
+        {% endblock %}
+    {% endembed %}
+{% endblock %}
+
+{% block javascripts %}
+    {{ parent() }}
+    <script type="text/javascript">
+        document.addEventListener('kimai.initialized', function () {
+            const range = document.getElementById('{{ form.settingsModel.dateRange.vars.id }}');
+            const visibility = document.getElementById('{{ form.visibility.vars.id }}');
+            const toggle = function () {
+                document.querySelectorAll('.report-builder-custom-range').forEach(function (element) {
+                    element.style.display = range.value === 'custom' ? '' : 'none';
+                });
+                document.querySelectorAll('.report-builder-teams').forEach(function (element) {
+                    element.style.display = visibility.value === 'teams' ? '' : 'none';
+                });
+            };
+            range.addEventListener('change', toggle);
+            visibility.addEventListener('change', toggle);
+            toggle();
+        });
+    </script>
+{% endblock %}

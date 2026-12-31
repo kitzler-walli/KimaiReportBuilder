@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+  <file source-language="en" target-language="en" datatype="plaintext" original="messages.en.xlf">
+    <body>
+      <trans-unit id="report_builder.title" resname="report_builder.title">
+        <source>report_builder.title</source>
+        <target>Custom reports</target>
+      </trans-unit>
+      <trans-unit id="report_builder.create" resname="report_builder.create">
+        <source>report_builder.create</source>
+        <target>Create report</target>
+      </trans-unit>
+      <trans-unit id="report_builder.empty" resname="report_builder.empty">
+        <source>report_builder.empty</source>
+        <target>There are no reports yet.</target>
+      </trans-unit>
+      <trans-unit id="report_builder.no_data" resname="report_builder.no_data">
+        <source>report_builder.no_data</source>
+        <target>No time entries found for this period.</target>
+      </trans-unit>
+      <trans-unit id="report_builder.total" resname="report_builder.total">
+        <source>report_builder.total</source>
+        <target>Total</target>
+      </trans-unit>
+      <trans-unit id="report_builder.shared_by" resname="report_builder.shared_by">
+        <source>report_builder.shared_by</source>
+        <target>Shared by %name%</target>
+      </trans-unit>
+      <trans-unit id="report_builder.footer.entries" resname="report_builder.footer.entries">
+        <source>report_builder.footer.entries</source>
+        <target>%count% time entries</target>
+      </trans-unit>
+      <trans-unit id="report_builder.action.duplicate" resname="report_builder.action.duplicate">
+        <source>report_builder.action.duplicate</source>
+        <target>Duplicate</target>
+      </trans-unit>
+      <trans-unit id="report_builder.action.show" resname="report_builder.action.show">
+        <source>report_builder.action.show</source>
+        <target>Show</target>
+      </trans-unit>
+      <trans-unit id="report_builder.section.data" resname="report_builder.section.data">
+        <source>report_builder.section.data</source>
+        <target>Data</target>
+      </trans-unit>
+      <trans-unit id="report_builder.section.grouping" resname="report_builder.section.grouping">
+        <source>report_builder.section.grouping</source>
+        <target>Grouping</target>
+      </trans-unit>
+      <trans-unit id="report_builder.section.display" resname="report_builder.section.display">
+        <source>report_builder.section.display</source>
+        <target>Display</target>
+      </trans-unit>
+      <trans-unit id="report_builder.section.sharing" resname="report_builder.section.sharing">
+        <source>report_builder.section.sharing</source>
+        <target>Sharing</target>
+      </trans-unit>
+      <trans-unit id="report_builder.field.date_range" resname="report_builder.field.date_range">
+        <source>report_builder.field.date_range</source>
+        <target>Period</target>
+      </trans-unit>
+      <trans-unit id="report_builder.field.group1" resname="report_builder.field.group1">
+        <source>report_builder.field.group1</source>
+        <target>1st level</target>
+      </trans-unit>
+      <trans-unit id="report_builder.field.group2" resname="report_builder.field.group2">
+        <source>report_builder.field.group2</source>
+        <target>2nd level</target>
+      </trans-unit>
+      <trans-unit id="report_builder.field.group3" resname="report_builder.field.group3">
+        <source>report_builder.field.group3</source>
+        <target>3rd level</target>
+      </trans-unit>
+      <trans-unit id="report_builder.field.group4" resname="report_builder.field.group4">
+        <source>report_builder.field.group4</source>
+        <target>4th level</target>
+      </trans-unit>
+      <trans-unit id="report_builder.field.show_entries" resname="report_builder.field.show_entries">
+        <source>report_builder.field.show_entries</source>
+        <target>List the individual time entries</target>
+      </trans-unit>
+      <trans-unit id="report_builder.field.show_descriptions" resname="report_builder.field.show_descriptions">
+        <source>report_builder.field.show_descriptions</source>
+        <target>Show descriptions of the time entries</target>
+      </trans-unit>
+      <trans-unit id="report_builder.field.show_revenue" resname="report_builder.field.show_revenue">
+        <source>report_builder.field.show_revenue</source>
+        <target>Show revenue</target>
+      </trans-unit>
+      <trans-unit id="report_builder.field.show_cost" resname="report_builder.field.show_cost">
+        <source>report_builder.field.show_cost</source>
+        <target>Show internal costs</target>
+      </trans-unit>
+      <trans-unit id="report_builder.field.show_profit" resname="report_builder.field.show_profit">
+        <source>report_builder.field.show_profit</source>
+        <target>Show profit</target>
+      </trans-unit>
+      <trans-unit id="report_builder.field.rounding" resname="report_builder.field.rounding">
+        <source>report_builder.field.rounding</source>
+        <target>Round up each entry to</target>
+      </trans-unit>
+      <trans-unit id="report_builder.field.chart" resname="report_builder.field.chart">
+        <source>report_builder.field.chart</source>
+        <target>Chart</target>
+      </trans-unit>
+      <trans-unit id="report_builder.field.visibility" resname="report_builder.field.visibility">
+        <source>report_builder.field.visibility</source>
+        <target>Visible for</target>
+      </trans-unit>
+      <trans-unit id="report_builder.field.shared_teams" resname="report_builder.field.shared_teams">
+        <source>report_builder.field.shared_teams</source>
+        <target>Teams</target>
+      </trans-unit>
+      <trans-unit id="report_builder.range.today" resname="report_builder.range.today">
+        <source>report_builder.range.today</source>
+        <target>Today</target>
+      </trans-unit>
+      <trans-unit id="report_builder.range.yesterday" resname="report_builder.range.yesterday">
+        <source>report_builder.range.yesterday</source>
+        <target>Yesterday</target>
+      </trans-unit>
+      <trans-unit id="report_builder.range.this_week" resname="report_builder.range.this_week">
+        <source>report_builder.range.this_week</source>
+        <target>This week</target>
+      </trans-unit>
+      <trans-unit id="report_builder.range.last_week" resname="report_builder.range.last_week">
+        <source>report_builder.range.last_week</source>
+        <target>Last week</target>
+      </trans-unit>
+      <trans-unit id="report_builder.range.this_month" resname="report_builder.range.this_month">
+        <source>report_builder.range.this_month</source>
+        <target>This month</target>
+      </trans-unit>
+      <trans-unit id="report_builder.range.last_month" resname="report_builder.range.last_month">
+        <source>report_builder.range.last_month</source>
+        <target>Last month</target>
+      </trans-unit>
+      <trans-unit id="report_builder.range.this_quarter" resname="report_builder.range.this_quarter">
+        <source>report_builder.range.this_quarter</source>
+        <target>This quarter</target>
+      </trans-unit>
+      <trans-unit id="report_builder.range.last_quarter" resname="report_builder.range.last_quarter">
+        <source>report_builder.range.last_quarter</source>
+        <target>Last quarter</target>
+      </trans-unit>
+      <trans-unit id="report_builder.range.this_year" resname="report_builder.range.this_year">
+        <source>report_builder.range.this_year</source>
+        <target>This year</target>
+      </trans-unit>
+      <trans-unit id="report_builder.range.last_year" resname="report_builder.range.last_year">
+        <source>report_builder.range.last_year</source>
+        <target>Last year</target>
+      </trans-unit>
+      <trans-unit id="report_builder.range.last_7_days" resname="report_builder.range.last_7_days">
+        <source>report_builder.range.last_7_days</source>
+        <target>Last 7 days</target>
+      </trans-unit>
+      <trans-unit id="report_builder.range.last_30_days" resname="report_builder.range.last_30_days">
+        <source>report_builder.range.last_30_days</source>
+        <target>Last 30 days</target>
+      </trans-unit>
+      <trans-unit id="report_builder.range.custom" resname="report_builder.range.custom">
+        <source>report_builder.range.custom</source>
+        <target>Fixed dates</target>
+      </trans-unit>
+      <trans-unit id="report_builder.group.none" resname="report_builder.group.none">
+        <source>report_builder.group.none</source>
+        <target>– none –</target>
+      </trans-unit>
+      <trans-unit id="report_builder.group.customer" resname="report_builder.group.customer">
+        <source>report_builder.group.customer</source>
+        <target>Customer</target>
+      </trans-unit>
+      <trans-unit id="report_builder.group.project" resname="report_builder.group.project">
+        <source>report_builder.group.project</source>
+        <target>Project</target>
+      </trans-unit>
+      <trans-unit id="report_builder.group.activity" resname="report_builder.group.activity">
+        <source>report_builder.group.activity</source>
+        <target>Activity</target>
+      </trans-unit>
+      <trans-unit id="report_builder.group.user" resname="report_builder.group.user">
+        <source>report_builder.group.user</source>
+        <target>User</target>
+      </trans-unit>
+      <trans-unit id="report_builder.group.day" resname="report_builder.group.day">
+        <source>report_builder.group.day</source>
+        <target>Day</target>
+      </trans-unit>
+      <trans-unit id="report_builder.group.week" resname="report_builder.group.week">
+        <source>report_builder.group.week</source>
+        <target>Week</target>
+      </trans-unit>
+      <trans-unit id="report_builder.group.month" resname="report_builder.group.month">
+        <source>report_builder.group.month</source>
+        <target>Month</target>
+      </trans-unit>
+      <trans-unit id="report_builder.group.year" resname="report_builder.group.year">
+        <source>report_builder.group.year</source>
+        <target>Year</target>
+      </trans-unit>
+      <trans-unit id="report_builder.group.billable" resname="report_builder.group.billable">
+        <source>report_builder.group.billable</source>
+        <target>Billable</target>
+      </trans-unit>
+      <trans-unit id="report_builder.group.exported" resname="report_builder.group.exported">
+        <source>report_builder.group.exported</source>
+        <target>Exported</target>
+      </trans-unit>
+      <trans-unit id="report_builder.filter.all" resname="report_builder.filter.all">
+        <source>report_builder.filter.all</source>
+        <target>All</target>
+      </trans-unit>
+      <trans-unit id="report_builder.rounding.none" resname="report_builder.rounding.none">
+        <source>report_builder.rounding.none</source>
+        <target>No rounding</target>
+      </trans-unit>
+      <trans-unit id="report_builder.chart.bar" resname="report_builder.chart.bar">
+        <source>report_builder.chart.bar</source>
+        <target>Bar chart</target>
+      </trans-unit>
+      <trans-unit id="report_builder.chart.pie" resname="report_builder.chart.pie">
+        <source>report_builder.chart.pie</source>
+        <target>Pie chart</target>
+      </trans-unit>
+      <trans-unit id="report_builder.chart.none" resname="report_builder.chart.none">
+        <source>report_builder.chart.none</source>
+        <target>No chart</target>
+      </trans-unit>
+      <trans-unit id="report_builder.visibility.private" resname="report_builder.visibility.private">
+        <source>report_builder.visibility.private</source>
+        <target>Only me</target>
+      </trans-unit>
+      <trans-unit id="report_builder.visibility.teams" resname="report_builder.visibility.teams">
+        <source>report_builder.visibility.teams</source>
+        <target>Selected teams</target>
+      </trans-unit>
+      <trans-unit id="report_builder.visibility.all" resname="report_builder.visibility.all">
+        <source>report_builder.visibility.all</source>
+        <target>All users</target>
+      </trans-unit>
+      <trans-unit id="report_builder.column.entries" resname="report_builder.column.entries">
+        <source>report_builder.column.entries</source>
+        <target>Entries</target>
+      </trans-unit>
+      <trans-unit id="report_builder.column.hours" resname="report_builder.column.hours">
+        <source>report_builder.column.hours</source>
+        <target>Hours</target>
+      </trans-unit>
+      <trans-unit id="report_builder.column.revenue" resname="report_builder.column.revenue">
+        <source>report_builder.column.revenue</source>
+        <target>Revenue</target>
+      </trans-unit>
+      <trans-unit id="report_builder.column.cost" resname="report_builder.column.cost">
+        <source>report_builder.column.cost</source>
+        <target>Costs</target>
+      </trans-unit>
+      <trans-unit id="report_builder.column.profit" resname="report_builder.column.profit">
+        <source>report_builder.column.profit</source>
+        <target>Profit</target>
+      </trans-unit>
+      <trans-unit id="report_builder.help.empty_means_all" resname="report_builder.help.empty_means_all">
+        <source>report_builder.help.empty_means_all</source>
+        <target>Empty filters include everything.</target>
+      </trans-unit>
+      <trans-unit id="report_builder.help.team_filter" resname="report_builder.help.team_filter">
+        <source>report_builder.help.team_filter</source>
+        <target>Includes the time entries of all members of these teams.</target>
+      </trans-unit>
+      <trans-unit id="report_builder.help.grouping" resname="report_builder.help.grouping">
+        <source>report_builder.help.grouping</source>
+        <target>The order of the levels defines the nesting: the first level is the outermost one. The chart shows the first level.</target>
+      </trans-unit>
+      <trans-unit id="report_builder.help.rounding" resname="report_builder.help.rounding">
+        <source>report_builder.help.rounding</source>
+        <target>Only the displayed duration is rounded, revenue and costs stay as recorded.</target>
+      </trans-unit>
+      <trans-unit id="report_builder.help.visibility" resname="report_builder.help.visibility">
+        <source>report_builder.help.visibility</source>
+        <target>Sharing gives others access to this report definition. Everyone only sees the time entries and rates they are allowed to see.</target>
+      </trans-unit>
+      <trans-unit id="report_builder.notice.money_hidden" resname="report_builder.notice.money_hidden">
+        <source>report_builder.notice.money_hidden</source>
+        <target>This report contains revenue or cost columns that are hidden for you, because you are not allowed to see rates.</target>
+      </trans-unit>
+      <trans-unit id="report_builder.notice.users_restricted" resname="report_builder.notice.users_restricted">
+        <source>report_builder.notice.users_restricted</source>
+        <target>You only see a part of this report: it includes users whose time entries you are not allowed to see.</target>
+      </trans-unit>
+      <trans-unit id="report_builder.notice.entries_truncated" resname="report_builder.notice.entries_truncated">
+        <source>report_builder.notice.entries_truncated</source>
+        <target>Too many time entries to list them individually. The totals are complete; choose a shorter period to see the entries.</target>
+      </trans-unit>
+      <trans-unit id="report_builder.notice.rounding" resname="report_builder.notice.rounding">
+        <source>report_builder.notice.rounding</source>
+        <target>each entry rounded up to %minutes% minutes</target>
+      </trans-unit>
+      <trans-unit id="report_builder.notice.mixed_currencies" resname="report_builder.notice.mixed_currencies">
+        <source>report_builder.notice.mixed_currencies</source>
+        <target>sums across different currencies are shown without currency</target>
+      </trans-unit>
+    </body>
+  </file>
+</xliff>

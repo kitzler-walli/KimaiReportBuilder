@@ -1,0 +1,6 @@
+{# value, currency (null = several currencies in this row) #}
+{%- if currency is not null -%}
+    {{ value|money(currency) }}
+{%- else -%}
+    {{ value|amount }}
+{%- endif -%}

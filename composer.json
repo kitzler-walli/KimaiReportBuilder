@@ -1,0 +1,25 @@
+{
+    "name": "kw-software/report-builder-bundle",
+    "description": "Build, save and share your own time reports: free filters, nested grouping, charts and exports",
+    "type": "kimai-plugin",
+    "version": "1.0.0",
+    "keywords": ["kimai", "kimai-plugin"],
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "KW software solutions GmbH",
+            "homepage": "https://www.kw.at"
+        }
+    ],
+    "extra": {
+        "kimai": {
+            "require": 27800,
+            "name": "Report builder"
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "KimaiPlugin\\ReportBuilderBundle\\": ""
+        }
+    }
+}

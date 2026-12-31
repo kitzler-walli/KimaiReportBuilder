@@ -1,0 +1,182 @@
+<?php
+
+namespace KimaiPlugin\ReportBuilderBundle\Form;
+
+use App\Form\Type\ActivityType;
+use App\Form\Type\CustomerType;
+use App\Form\Type\ProjectType;
+use App\Form\Type\TeamType;
+use App\Form\Type\UserType;
+use KimaiPlugin\ReportBuilderBundle\Model\ReportSettings;
+use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
+use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
+use Symfony\Component\Form\Extension\Core\Type\DateType;
+use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Form\FormEvent;
+use Symfony\Component\Form\FormEvents;
+use Symfony\Component\OptionsResolver\OptionsResolver;
+
+/**
+ * @extends AbstractType<ReportSettings>
+ */
+final class ReportSettingsForm extends AbstractType
+{
+    public function buildForm(FormBuilderInterface $builder, array $options): void
+    {
+        $ranges = [];
+        foreach (ReportSettings::RANGES as $range) {
+            $ranges['report_builder.range.' . $range] = $range;
+        }
+
+        $groups = [];
+        foreach (ReportSettings::GROUPS as $group) {
+            $groups['report_builder.group.' . $group] = $group;
+        }
+
+        $yesNo = [
+            'report_builder.filter.all' => ReportSettings::FILTER_ALL,
+            'yes' => ReportSettings::FILTER_YES,
+            'no' => ReportSettings::FILTER_NO,
+        ];
+
+        $roundings = [];
+        foreach (ReportSettings::ROUNDINGS as $minutes) {
+            $roundings[$minutes === 0 ? 'report_builder.rounding.none' : $minutes . ' min'] = $minutes;
+        }
+
+        $builder
+            ->add('dateRange', ChoiceType::class, [
+                'label' => 'report_builder.field.date_range',
+                'choices' => $ranges,
+            ])
+            ->add('begin', DateType::class, [
+                'label' => 'begin',
+                'widget' => 'single_text',
+                'input' => 'datetime_immutable',
+                'required' => false,
+            ])
+            ->add('end', DateType::class, [
+                'label' => 'end',
+                'widget' => 'single_text',
+                'input' => 'datetime_immutable',
+                'required' => false,
+            ])
+            ->add('customers', CustomerType::class, [
+                'label' => 'customer',
+                'multiple' => true,
+                'required' => false,
+                'help' => 'report_builder.help.empty_means_all',
+            ])
+            ->add('projects', ProjectType::class, [
+                'label' => 'project',
+                'multiple' => true,
+                'required' => false,
+            ])
+            ->add('activities', ActivityType::class, [
+                'label' => 'activity',
+                'multiple' => true,
+                'required' => false,
+            ])
+            ->add('users', UserType::class, [
+                'label' => 'user',
+                'multiple' => true,
+                'required' => false,
+            ])
+            ->add('teams', TeamType::class, [
+                'label' => 'team',
+                'multiple' => true,
+                'required' => false,
+                'help' => 'report_builder.help.team_filter',
+            ])
+            ->add('billable', ChoiceType::class, [
+                'label' => 'billable',
+                'choices' => $yesNo,
+            ])
+            ->add('exported', ChoiceType::class, [
+                'label' => 'exported',
+                'choices' => $yesNo,
+            ])
+        ;
+
+        foreach ([1, 2, 3, 4] as $level) {
+            $builder->add('group' . $level, ChoiceType::class, [
+                'label' => 'report_builder.field.group' . $level,
+                'choices' => $groups,
+                'required' => false,
+                'placeholder' => 'report_builder.group.none',
+                'mapped' => false,
+            ]);
+        }
+
+        // the four level fields together make up the ordered list of groups
+        $builder->addEventListener(FormEvents::POST_SET_DATA, static function (FormEvent $event): void {
+            $settings = $event->getData();
+            if (!($settings instanceof ReportSettings)) {
+                return;
+            }
+            foreach ([1, 2, 3, 4] as $level) {
+                $event->getForm()->get('group' . $level)->setData($settings->groups[$level - 1] ?? null);
+            }
+        });
+
+        $builder->addEventListener(FormEvents::POST_SUBMIT, static function (FormEvent $event): void {
+            $settings = $event->getData();
+            if (!($settings instanceof ReportSettings)) {
+                return;
+            }
+            $groups = [];
+            foreach ([1, 2, 3, 4] as $level) {
+                $groups[] = $event->getForm()->get('group' . $level)->getData();
+            }
+            $settings->groups = ReportSettings::cleanGroups($groups);
+        });
+
+        $builder
+            ->add('showEntries', CheckboxType::class, [
+                'label' => 'report_builder.field.show_entries',
+                'required' => false,
+            ])
+            ->add('showDescriptions', CheckboxType::class, [
+                'label' => 'report_builder.field.show_descriptions',
+                'required' => false,
+            ])
+            ->add('showRevenue', CheckboxType::class, [
+                'label' => 'report_builder.field.show_revenue',
+                'required' => false,
+            ])
+            ->add('showCost', CheckboxType::class, [
+                'label' => 'report_builder.field.show_cost',
+                'required' => false,
+            ])
+            ->add('showProfit', CheckboxType::class, [
+                'label' => 'report_builder.field.show_profit',
+                'required' => false,
+            ])
+            ->add('rounding', ChoiceType::class, [
+                'label' => 'report_builder.field.rounding',
+                'choices' => $roundings,
+                'choice_translation_domain' => 'messages',
+                'help' => 'report_builder.help.rounding',
+            ])
+            ->add('chart', ChoiceType::class, [
+                'label' => 'report_builder.field.chart',
+                'choices' => [
+                    'report_builder.chart.bar' => ReportSettings::CHART_BAR,
+                    'report_builder.chart.pie' => ReportSettings::CHART_PIE,
+                    'report_builder.chart.none' => ReportSettings::CHART_NONE,
+                ],
+            ])
+        ;
+    }
+
+    public function configureOptions(OptionsResolver $resolver): void
+    {
+        $resolver->setDefaults([
+            'data_class' => ReportSettings::class,
+            'label' => false,
+            // show errors of the settings at the top of the form
+            'error_bubbling' => true,
+        ]);
+    }
+}

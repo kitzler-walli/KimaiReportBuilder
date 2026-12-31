@@ -1,0 +1,7 @@
+# Execute all migrations with:
+# bin/console kimai:bundle:report-builder:install
+
+table_storage:
+    table_name: 'bundle_migration_report_builder'
+migrations_paths:
+    'ReportBuilderBundle\Migrations': 'var/plugins/ReportBuilderBundle/Migrations'

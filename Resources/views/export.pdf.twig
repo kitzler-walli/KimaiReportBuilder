@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="{{ app.request.locale }}">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ report.name }}</title>
+    <style>
+        body { font-family: sans-serif; font-size: 9pt; color: #1f2937; }
+        h1 { font-size: 15pt; margin: 0 0 2pt 0; }
+        p.meta { color: #667382; margin: 0 0 10pt 0; }
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; border-bottom: 1pt solid #1f2937; padding: 4pt 3pt; }
+        td { border-bottom: .3pt solid #d1d5db; padding: 3pt; vertical-align: top; }
+        .num { text-align: right; white-space: nowrap; }
+        tr.level-0 td { font-weight: bold; background-color: #f3f4f6; }
+        tr.entry td { color: #4b5563; font-size: 8pt; }
+        tfoot th { border-top: 1pt solid #1f2937; border-bottom: none; }
+    </style>
+</head>
+<body>
+    <h1>{{ report.name }}</h1>
+    <p class="meta">
+        {{ result.begin|date_short }} – {{ result.end|date_short }}
+        {% if result.rounding > 0 %} · {{ 'report_builder.notice.rounding'|trans({'%minutes%': result.rounding}) }}{% endif %}
+    </p>
+    {% if result.empty %}
+        <p>{{ 'report_builder.no_data'|trans }}</p>
+    {% else %}
+        <table>
+            <thead>
+                <tr>
+                    <th>
+                        {% for group in result.groups %}{{ ('report_builder.group.' ~ group)|trans }}{% if not loop.last %} › {% endif %}{% else %}{{ 'report_builder.column.entries'|trans }}{% endfor %}
+                    </th>
+                    <th class="num">{{ 'duration'|trans }}</th>
+                    {% if result.showRevenue %}<th class="num">{{ 'report_builder.column.revenue'|trans }}</th>{% endif %}
+                    {% if result.showCost %}<th class="num">{{ 'report_builder.column.cost'|trans }}</th>{% endif %}
+                    {% if result.showProfit %}<th class="num">{{ 'report_builder.column.profit'|trans }}</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for group in result.flatGroups %}
+                    <tr class="level-{{ group.level }}">
+                        <td style="padding-left: {{ 3 + group.level * 12 }}pt">
+                            {%- if group.type in ['billable', 'exported'] -%}
+                                {{ ('report_builder.group.' ~ group.type)|trans }}: {{ (group.key == '1' ? 'yes' : 'no')|trans }}
+                            {%- else -%}
+                                {{ group.label }}
+                            {%- endif -%}
+                        </td>
+                        <td class="num">{{ group.duration|duration }}</td>
+                        {% if result.showRevenue %}<td class="num">{{ include('@ReportBuilder/_money.html.twig', {'value': group.revenue, 'currency': group.currency}) }}</td>{% endif %}
+                        {% if result.showCost %}<td class="num">{{ include('@ReportBuilder/_money.html.twig', {'value': group.cost, 'currency': group.currency}) }}</td>{% endif %}
+                        {% if result.showProfit %}<td class="num">{{ include('@ReportBuilder/_money.html.twig', {'value': group.profit, 'currency': group.currency}) }}</td>{% endif %}
+                    </tr>
+                    {% if result.showEntries %}
+                        {{ include('@ReportBuilder/_entries.pdf.twig', {'entries': group.entries, 'level': group.level + 1}) }}
+                    {% endif %}
+                {% endfor %}
+                {% if result.showEntries and result.groups is empty %}
+                    {{ include('@ReportBuilder/_entries.pdf.twig', {'entries': result.root.entries, 'level': 0}) }}
+                {% endif %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th>{{ 'report_builder.total'|trans }}</th>
+                    <th class="num">{{ result.root.duration|duration }}</th>
+                    {% if result.showRevenue %}<th class="num">{{ include('@ReportBuilder/_money.html.twig', {'value': result.root.revenue, 'currency': result.root.currency}) }}</th>{% endif %}
+                    {% if result.showCost %}<th class="num">{{ include('@ReportBuilder/_money.html.twig', {'value': result.root.cost, 'currency': result.root.currency}) }}</th>{% endif %}
+                    {% if result.showProfit %}<th class="num">{{ include('@ReportBuilder/_money.html.twig', {'value': result.root.profit, 'currency': result.root.currency}) }}</th>{% endif %}
+                </tr>
+            </tfoot>
+        </table>
+    {% endif %}
+</body>
+</html>
