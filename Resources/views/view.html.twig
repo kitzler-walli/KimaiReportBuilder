@@ -77,6 +77,9 @@
     {% if result.usersRestricted %}
         <div class="alert alert-info">{{ 'report_builder.notice.users_restricted'|trans }}</div>
     {% endif %}
+    {% if result.tagsCountedTwice %}
+        <div class="alert alert-info">{{ 'report_builder.notice.tags_counted_twice'|trans }}</div>
+    {% endif %}
     {% if result.entriesTruncated %}
         <div class="alert alert-warning">{{ 'report_builder.notice.entries_truncated'|trans }}</div>
     {% endif %}

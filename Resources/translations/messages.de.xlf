@@ -298,6 +298,26 @@
         <source>report_builder.notice.mixed_currencies</source>
         <target>Summen über verschiedene Währungen werden ohne Währung angezeigt</target>
       </trans-unit>
+      <trans-unit id="report_builder.group.tag" resname="report_builder.group.tag">
+        <source>report_builder.group.tag</source>
+        <target>Schlagwort</target>
+      </trans-unit>
+      <trans-unit id="report_builder.group.no_tag" resname="report_builder.group.no_tag">
+        <source>report_builder.group.no_tag</source>
+        <target>– ohne Schlagwort –</target>
+      </trans-unit>
+      <trans-unit id="report_builder.column.tags" resname="report_builder.column.tags">
+        <source>report_builder.column.tags</source>
+        <target>Schlagworte</target>
+      </trans-unit>
+      <trans-unit id="report_builder.help.tag_filter" resname="report_builder.help.tag_filter">
+        <source>report_builder.help.tag_filter</source>
+        <target>Zeiteinträge, die mindestens eines dieser Schlagworte haben.</target>
+      </trans-unit>
+      <trans-unit id="report_builder.notice.tags_counted_twice" resname="report_builder.notice.tags_counted_twice">
+        <source>report_builder.notice.tags_counted_twice</source>
+        <target>Zeiteinträge mit mehreren Schlagworten werden unter jedem ihrer Schlagworte gezählt. Die Summen der Schlagwort-Gruppen können daher höher sein als die Gesamtsumme, die jeden Eintrag einmal zählt.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

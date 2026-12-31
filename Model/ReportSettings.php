@@ -5,6 +5,7 @@ namespace KimaiPlugin\ReportBuilderBundle\Model;
 use App\Entity\Activity;
 use App\Entity\Customer;
 use App\Entity\Project;
+use App\Entity\Tag;
 use App\Entity\Team;
 use App\Entity\User;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -40,6 +41,7 @@ final class ReportSettings
     public const GROUP_PROJECT = 'project';
     public const GROUP_ACTIVITY = 'activity';
     public const GROUP_USER = 'user';
+    public const GROUP_TAG = 'tag';
     public const GROUP_DAY = 'day';
     public const GROUP_WEEK = 'week';
     public const GROUP_MONTH = 'month';
@@ -48,7 +50,7 @@ final class ReportSettings
     public const GROUP_EXPORTED = 'exported';
 
     public const GROUPS = [
-        self::GROUP_CUSTOMER, self::GROUP_PROJECT, self::GROUP_ACTIVITY, self::GROUP_USER,
+        self::GROUP_CUSTOMER, self::GROUP_PROJECT, self::GROUP_ACTIVITY, self::GROUP_USER, self::GROUP_TAG,
         self::GROUP_DAY, self::GROUP_WEEK, self::GROUP_MONTH, self::GROUP_YEAR,
         self::GROUP_BILLABLE, self::GROUP_EXPORTED,
     ];
@@ -80,6 +82,8 @@ final class ReportSettings
     public array $users = [];
     /** @var Team[] */
     public array $teams = [];
+    /** @var Tag[] entries that have at least one of these tags */
+    public array $tags = [];
 
     #[Assert\Choice(choices: [self::FILTER_ALL, self::FILTER_YES, self::FILTER_NO])]
     public string $billable = self::FILTER_ALL;

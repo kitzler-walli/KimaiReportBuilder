@@ -5,6 +5,7 @@ namespace KimaiPlugin\ReportBuilderBundle\Service;
 use App\Entity\Activity;
 use App\Entity\Customer;
 use App\Entity\Project;
+use App\Entity\Tag;
 use App\Entity\Team;
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
@@ -35,6 +36,7 @@ final class SettingsMapper
             'activities' => $this->ids($settings->activities),
             'users' => $this->ids($settings->users),
             'teams' => $this->ids($settings->teams),
+            'tags' => $this->ids($settings->tags),
             'billable' => $settings->billable,
             'exported' => $settings->exported,
             'groups' => ReportSettings::cleanGroups($settings->groups),
@@ -66,6 +68,7 @@ final class SettingsMapper
         $settings->activities = $this->entities(Activity::class, $data['activities'] ?? []);
         $settings->users = $this->entities(User::class, $data['users'] ?? []);
         $settings->teams = $this->entities(Team::class, $data['teams'] ?? []);
+        $settings->tags = $this->entities(Tag::class, $data['tags'] ?? []);
 
         $filter = [ReportSettings::FILTER_ALL, ReportSettings::FILTER_YES, ReportSettings::FILTER_NO];
         $settings->billable = $this->choice($data['billable'] ?? null, $filter, ReportSettings::FILTER_ALL);

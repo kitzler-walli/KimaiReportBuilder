@@ -3,7 +3,7 @@
 Build your own time reports in Kimai, save them and share them with other users.
 
 A report is a saved definition: which time entries (period, customers, projects, activities, users, teams,
-billable, exported), how they are grouped (up to four nested levels) and what is shown (revenue, internal
+tags, billable, exported), how they are grouped (up to four nested levels) and what is shown (revenue, internal
 costs, profit, the individual entries, a chart). The data is calculated every time the report is opened.
 
 ## Who sees what
@@ -38,6 +38,9 @@ The reports are found under *Reporting › Custom reports*.
 ## Notes
 
 - Running time entries (without end) are not included.
+- The tag filter selects entries that have at least one of the chosen tags.
+- When grouping by tag, an entry with several tags is counted under each of its tags. Levels above the tag
+  level and the grand total count every entry once, so the tag groups can add up to more than the total.
 - Rounding rounds every entry up to the chosen number of minutes. Only the duration is rounded, revenue and
   costs stay as recorded.
 - At most 2000 individual entries are listed; above that only the groups and totals are shown.

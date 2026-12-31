@@ -2,7 +2,7 @@
 {% for entry in entries %}
     <tr class="entry">
         <td style="padding-left: {{ 3 + level * 12 }}pt">
-            {{ entry.dayLabel }} {{ entry.from }}–{{ entry.to }} · {{ entry.user }} · {{ entry.project }} · {{ entry.activity }}
+            {{ entry.dayLabel }} {{ entry.from }}–{{ entry.to }} · {{ entry.user }} · {{ entry.project }} · {{ entry.activity }}{% if entry.tags is not empty %} · {{ entry.tags }}{% endif %}
             {% if result.showDescriptions and entry.description is not empty %}<br>{{ entry.description|nl2br }}{% endif %}
         </td>
         <td class="num">{{ entry.duration|duration }}</td>

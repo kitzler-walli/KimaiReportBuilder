@@ -298,6 +298,26 @@
         <source>report_builder.notice.mixed_currencies</source>
         <target>sums across different currencies are shown without currency</target>
       </trans-unit>
+      <trans-unit id="report_builder.group.tag" resname="report_builder.group.tag">
+        <source>report_builder.group.tag</source>
+        <target>Tag</target>
+      </trans-unit>
+      <trans-unit id="report_builder.group.no_tag" resname="report_builder.group.no_tag">
+        <source>report_builder.group.no_tag</source>
+        <target>– no tag –</target>
+      </trans-unit>
+      <trans-unit id="report_builder.column.tags" resname="report_builder.column.tags">
+        <source>report_builder.column.tags</source>
+        <target>Tags</target>
+      </trans-unit>
+      <trans-unit id="report_builder.help.tag_filter" resname="report_builder.help.tag_filter">
+        <source>report_builder.help.tag_filter</source>
+        <target>Time entries that have at least one of these tags.</target>
+      </trans-unit>
+      <trans-unit id="report_builder.notice.tags_counted_twice" resname="report_builder.notice.tags_counted_twice">
+        <source>report_builder.notice.tags_counted_twice</source>
+        <target>Time entries with several tags are counted under each of their tags. The sums of the tag groups can therefore be higher than the total, which counts every entry once.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

@@ -2,12 +2,15 @@
 
 namespace KimaiPlugin\ReportBuilderBundle\Form;
 
+use App\Entity\Tag;
 use App\Form\Type\ActivityType;
 use App\Form\Type\CustomerType;
 use App\Form\Type\ProjectType;
 use App\Form\Type\TeamType;
 use App\Form\Type\UserType;
+use Doctrine\ORM\EntityRepository;
 use KimaiPlugin\ReportBuilderBundle\Model\ReportSettings;
+use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
@@ -88,6 +91,16 @@ final class ReportSettingsForm extends AbstractType
                 'multiple' => true,
                 'required' => false,
                 'help' => 'report_builder.help.team_filter',
+            ])
+            ->add('tags', EntityType::class, [
+                'label' => 'tag',
+                'class' => Tag::class,
+                'choice_label' => 'name',
+                'choice_translation_domain' => false,
+                'query_builder' => static fn (EntityRepository $repository) => $repository->createQueryBuilder('tag')->orderBy('tag.name', 'ASC'),
+                'multiple' => true,
+                'required' => false,
+                'help' => 'report_builder.help.tag_filter',
             ])
             ->add('billable', ChoiceType::class, [
                 'label' => 'billable',

@@ -5,6 +5,7 @@ namespace KimaiPlugin\ReportBuilderBundle\Service;
 use App\Entity\Activity;
 use App\Entity\Customer;
 use App\Entity\Project;
+use App\Entity\Tag;
 use App\Entity\User;
 use App\Repository\Query\TimesheetQuery;
 use App\Repository\TimesheetRepository;
@@ -15,6 +16,7 @@ use KimaiPlugin\ReportBuilderBundle\Model\ReportGroup;
 use KimaiPlugin\ReportBuilderBundle\Model\ReportResult;
 use KimaiPlugin\ReportBuilderBundle\Model\ReportSettings;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Calculates a report for one viewer.
@@ -33,6 +35,7 @@ final class ReportBuilder
         private readonly EntityManagerInterface $entityManager,
         private readonly DateRangeResolver $dateRangeResolver,
         private readonly Security $security,
+        private readonly TranslatorInterface $translator,
     ) {
     }
 
@@ -66,6 +69,7 @@ final class ReportBuilder
         $root = new ReportGroup('total', 'total', '', -1);
         $usersRestricted = false;
         $truncated = false;
+        $tagsCountedTwice = false;
 
         $users = $this->resolveUsers($settings, $viewer, $canSeeOthers, $usersRestricted);
 
@@ -90,6 +94,9 @@ final class ReportBuilder
             if ($settings->activities !== []) {
                 $query->setActivities($settings->activities);
             }
+            foreach ($settings->tags as $tag) {
+                $query->addTag($tag);
+            }
             if ($settings->billable !== ReportSettings::FILTER_ALL) {
                 $query->setBillable($settings->billable === ReportSettings::FILTER_YES);
             }
@@ -99,8 +106,12 @@ final class ReportBuilder
                 $query->setExported(TimesheetQuery::STATE_NOT_EXPORTED);
             }
 
+            // the tags of the entries are only needed to group by them or to show them next to listed entries
+            $groupByTag = \in_array(ReportSettings::GROUP_TAG, $groups, true);
+            $tagMap = ($groupByTag || $settings->showEntries) ? $this->fetchTags($query) : [];
+
             $rows = $this->fetchRows($query, $settings->showEntries && $settings->showDescriptions);
-            $truncated = $this->aggregate($root, $rows, $groups, $settings, $locale, $showRevenue || $showCost || $showProfit);
+            $truncated = $this->aggregate($root, $rows, $groups, $settings, $locale, $showRevenue || $showCost || $showProfit, $tagMap, $tagsCountedTwice);
         }
 
         return new ReportResult(
@@ -117,6 +128,7 @@ final class ReportBuilder
             $wantsMoney && !$canSeeRates,
             $usersRestricted,
             $truncated,
+            $tagsCountedTwice,
         );
     }
 
@@ -207,16 +219,40 @@ final class ReportBuilder
     }
 
     /**
+     * The tags of all matching time entries, with the same filters and permissions as the entries themselves.
+     *
+     * @return array<int, int[]> timesheet ID => tag IDs
+     */
+    private function fetchTags(TimesheetQuery $query): array
+    {
+        $qb = $this->timesheetRepository->getQueryBuilderForQuery($query);
+        $qb->resetDQLPart('select');
+        $qb->resetDQLPart('orderBy');
+        $qb->select('t.id AS id', 'rbTag.id AS tagId');
+        $qb->innerJoin('t.tags', 'rbTag');
+        $qb->setMaxResults(null);
+
+        $map = [];
+        // not iterable: Doctrine does not allow to iterate over a query that joins a collection
+        foreach ($qb->getQuery()->getArrayResult() as $row) {
+            $map[(int) $row['id']][] = (int) $row['tagId'];
+        }
+
+        return $map;
+    }
+
+    /**
      * @param iterable<array<string, mixed>> $rows
      * @param string[] $groups
+     * @param array<int, int[]> $tagMap
      * @return bool whether the single entries had to be dropped because there are too many
      */
-    private function aggregate(ReportGroup $root, iterable $rows, array $groups, ReportSettings $settings, string $locale, bool $withMoney): bool
+    private function aggregate(ReportGroup $root, iterable $rows, array $groups, ReportSettings $settings, string $locale, bool $withMoney, array $tagMap, bool &$tagsCountedTwice): bool
     {
         $listEntries = $settings->showEntries;
         $truncated = false;
         $step = $settings->rounding * 60;
-        $ids = ['customer' => [], 'project' => [], 'activity' => [], 'user' => []];
+        $ids = ['customer' => [], 'project' => [], 'activity' => [], 'user' => [], 'tag' => []];
         /** @var ReportGroup[] $leaves */
         $leaves = [];
 
@@ -229,22 +265,42 @@ final class ReportBuilder
             $cost = (float) ($row['internalRate'] ?? 0.0);
             $customerId = (int) ($row['customerId'] ?? 0);
 
-            foreach (array_keys($ids) as $type) {
+            foreach (['customer', 'project', 'activity', 'user'] as $type) {
                 $ids[$type][(int) ($row[$type . 'Id'] ?? 0)] = true;
             }
-
-            $path = [$root];
-            $node = $root;
-            foreach ($groups as $level => $type) {
-                $key = $this->groupKey($type, $row);
-                if (!isset($node->children[$key])) {
-                    $node->children[$key] = new ReportGroup($type, $key, '', $level);
-                }
-                $node = $node->children[$key];
-                $path[] = $node;
+            $tagIds = $tagMap[(int) $row['id']] ?? [];
+            foreach ($tagIds as $tagId) {
+                $ids['tag'][$tagId] = true;
             }
 
-            foreach ($path as $group) {
+            // an entry normally belongs to exactly one group per level, only tags can put it into several:
+            // it is then counted in each of its tag groups, but only once in every level above
+            $visited = [$root];
+            $current = [$root];
+            foreach ($groups as $level => $type) {
+                if ($type === ReportSettings::GROUP_TAG) {
+                    $keys = $tagIds === [] ? ['0'] : array_map('strval', $tagIds);
+                    if (\count($keys) > 1) {
+                        $tagsCountedTwice = true;
+                    }
+                } else {
+                    $keys = [$this->groupKey($type, $row)];
+                }
+
+                $next = [];
+                foreach ($current as $node) {
+                    foreach ($keys as $key) {
+                        if (!isset($node->children[$key])) {
+                            $node->children[$key] = new ReportGroup($type, $key, '', $level);
+                        }
+                        $next[] = $node->children[$key];
+                        $visited[] = $node->children[$key];
+                    }
+                }
+                $current = $next;
+            }
+
+            foreach ($visited as $group) {
                 $group->duration += $duration;
                 $group->revenue += $revenue;
                 $group->cost += $cost;
@@ -262,8 +318,11 @@ final class ReportBuilder
                     }
                     $leaves = [];
                 } else {
-                    $node->entries[] = $this->entry($row, $duration, $revenue, $cost);
-                    $leaves[spl_object_id($node)] = $node;
+                    $entry = $this->entry($row, $duration, $revenue, $cost, $tagIds);
+                    foreach ($current as $node) {
+                        $node->entries[] = $entry;
+                        $leaves[spl_object_id($node)] = $node;
+                    }
                 }
             }
         }
@@ -278,9 +337,10 @@ final class ReportBuilder
      * The values of one time entry as they are listed in the report, times in the timezone they were recorded in.
      *
      * @param array<string, mixed> $row
+     * @param int[] $tagIds
      * @return array<string, mixed>
      */
-    private function entry(array $row, int $duration, float $revenue, float $cost): array
+    private function entry(array $row, int $duration, float $revenue, float $cost, array $tagIds): array
     {
         $timezone = null;
         if (\is_string($row['timezone'] ?? null) && $row['timezone'] !== '') {
@@ -316,6 +376,8 @@ final class ReportBuilder
             'customer' => '',
             'project' => '',
             'activity' => '',
+            'tagIds' => $tagIds,
+            'tags' => '',
             'currency' => null,
             'duration' => $duration,
             'revenue' => $revenue,
@@ -348,15 +410,15 @@ final class ReportBuilder
     }
 
     /**
-     * Names, colors and currencies of everything that shows up in the report, in four small queries.
+     * Names, colors and currencies of everything that shows up in the report, in a few small queries.
      *
      * @param array<string, array<int, true>> $ids
      * @return array<string, array<int, array{name: string, color: ?string, currency?: ?string}>>
      */
     private function loadNames(array $ids): array
     {
-        $names = ['customer' => [], 'project' => [], 'activity' => [], 'user' => []];
-        $classes = ['customer' => Customer::class, 'project' => Project::class, 'activity' => Activity::class];
+        $names = ['customer' => [], 'project' => [], 'activity' => [], 'user' => [], 'tag' => []];
+        $classes = ['customer' => Customer::class, 'project' => Project::class, 'activity' => Activity::class, 'tag' => Tag::class];
 
         foreach ($classes as $type => $class) {
             $list = array_keys($ids[$type]);
@@ -413,6 +475,14 @@ final class ReportBuilder
             foreach (['user', 'customer', 'project', 'activity'] as $type) {
                 $entry[$type] = $names[$type][$entry[$type . 'Id']]['name'] ?? '';
             }
+            $tags = [];
+            foreach ($entry['tagIds'] as $tagId) {
+                if (isset($names['tag'][$tagId])) {
+                    $tags[] = $names['tag'][$tagId]['name'];
+                }
+            }
+            sort($tags, SORT_NATURAL | SORT_FLAG_CASE);
+            $entry['tags'] = implode(', ', $tags);
             $entry['currency'] = $names['customer'][$entry['customerId']]['currency'] ?? null;
             $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $entry['day']);
             $entry['dayLabel'] = $date === false ? $entry['day'] : $this->formatDate($date, $locale);
@@ -426,7 +496,10 @@ final class ReportBuilder
 
         if ($group->children !== []) {
             $first = reset($group->children);
-            if (\in_array($first->type, [ReportSettings::GROUP_CUSTOMER, ReportSettings::GROUP_PROJECT, ReportSettings::GROUP_ACTIVITY, ReportSettings::GROUP_USER], true)) {
+            if ($first->type === ReportSettings::GROUP_TAG) {
+                // by name, entries without a tag at the end
+                uasort($group->children, static fn (ReportGroup $a, ReportGroup $b) => [$a->key === '0', mb_strtolower($a->label), $a->key] <=> [$b->key === '0', mb_strtolower($b->label), $b->key]);
+            } elseif (\in_array($first->type, [ReportSettings::GROUP_CUSTOMER, ReportSettings::GROUP_PROJECT, ReportSettings::GROUP_ACTIVITY, ReportSettings::GROUP_USER], true)) {
                 uasort($group->children, static fn (ReportGroup $a, ReportGroup $b) => strnatcasecmp($a->label, $b->label) ?: strcmp($a->key, $b->key));
             } elseif (\in_array($first->type, [ReportSettings::GROUP_BILLABLE, ReportSettings::GROUP_EXPORTED], true)) {
                 krsort($group->children, SORT_STRING);
@@ -465,6 +538,12 @@ final class ReportBuilder
             case ReportSettings::GROUP_EXPORTED:
                 // yes/no is translated in the templates
                 $group->label = $group->key;
+                break;
+
+            case ReportSettings::GROUP_TAG:
+                $entry = $names['tag'][(int) $group->key] ?? null;
+                $group->label = $group->key === '0' ? $this->translator->trans('report_builder.group.no_tag') : ($entry['name'] ?? ('#' . $group->key));
+                $group->color = $entry['color'] ?? null;
                 break;
 
             default:

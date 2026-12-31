@@ -3,7 +3,7 @@
     <tr class="rb-entry">
         <td class="rb-label" style="padding-left: {{ 1 + level * 1.5 }}rem">
             {{ entry.dayLabel }} {{ entry.from }}–{{ entry.to }}
-            · {{ entry.user }} · {{ entry.project }} · {{ entry.activity }}
+            · {{ entry.user }} · {{ entry.project }} · {{ entry.activity }}{% if entry.tags is not empty %} · {{ entry.tags }}{% endif %}
             {% if result.showDescriptions and entry.description is not empty %}
                 <div>{{ entry.description|nl2br }}</div>
             {% endif %}

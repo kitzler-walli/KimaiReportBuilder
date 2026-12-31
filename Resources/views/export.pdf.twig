@@ -21,6 +21,7 @@
     <p class="meta">
         {{ result.begin|date_short }} – {{ result.end|date_short }}
         {% if result.rounding > 0 %} · {{ 'report_builder.notice.rounding'|trans({'%minutes%': result.rounding}) }}{% endif %}
+        {% if result.tagsCountedTwice %}<br>{{ 'report_builder.notice.tags_counted_twice'|trans }}{% endif %}
     </p>
     {% if result.empty %}
         <p>{{ 'report_builder.no_data'|trans }}</p>

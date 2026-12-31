@@ -24,6 +24,8 @@ final class ReportResult
         public readonly bool $usersRestricted,
         /** too many entries to list them all, the totals are still complete */
         public readonly bool $entriesTruncated,
+        /** grouped by tag and some entries have several tags: they are counted under each of their tags */
+        public readonly bool $tagsCountedTwice = false,
     ) {
     }
 

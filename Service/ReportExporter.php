@@ -37,6 +37,9 @@ final class ReportExporter
             foreach ($this->entryColumns($result) as $type) {
                 $header[] = $this->trans('report_builder.group.' . $type);
             }
+            if (!\in_array(ReportSettings::GROUP_TAG, $result->groups, true)) {
+                $header[] = $this->trans('report_builder.column.tags');
+            }
             if ($result->showDescriptions) {
                 $header[] = $this->trans('description');
             }
@@ -109,6 +112,9 @@ final class ReportExporter
                 $row[] = $entry['to'];
                 foreach ($this->entryColumns($result) as $type) {
                     $row[] = $entry[$type];
+                }
+                if (!\in_array(ReportSettings::GROUP_TAG, $result->groups, true)) {
+                    $row[] = $entry['tags'];
                 }
                 if ($result->showDescriptions) {
                     $row[] = $entry['description'];
