@@ -37,6 +37,9 @@ The reports are found under *Reporting › Custom reports*.
 
 ## Notes
 
+- On the report page the arrows next to the period step back and forth: a month for monthly periods, a week
+  for weekly ones, a quarter or year accordingly, and the own length for fixed dates. The saved report is not
+  changed, and the exports use the period that is shown.
 - Running time entries (without end) are not included.
 - The tag filter selects entries that have at least one of the chosen tags.
 - When grouping by tag, an entry with several tags is counted under each of its tags. Levels above the tag

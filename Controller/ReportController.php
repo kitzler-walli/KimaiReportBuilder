@@ -113,7 +113,9 @@ final class ReportController extends AbstractController
 
         $settings = $this->mapper->fromArray($report->getSettings());
         [$range, $begin, $end] = $this->readRange($request);
-        $result = $this->buildResult($settings, $request, $range, $begin, $end);
+        $offset = $this->readOffset($request);
+        $result = $this->buildResult($settings, $request, $range, $begin, $end, $offset);
+        $params = $this->rangeParams($range, $begin, $end);
 
         return $this->render('@ReportBuilder/view.html.twig', [
             'report' => $report,
@@ -122,7 +124,11 @@ final class ReportController extends AbstractController
             'chart' => $this->chartData($result, $settings),
             'range' => $range ?? $settings->dateRange,
             'ranges' => ReportSettings::RANGES,
-            'range_params' => $this->rangeParams($range, $begin, $end),
+            'range_params' => $offset === 0 ? $params : $params + ['offset' => (string) $offset],
+            'step_params' => $params,
+            'offset' => $offset,
+            'custom_begin' => $begin ?? $settings->begin,
+            'custom_end' => $end ?? $settings->end,
             'canEdit' => $this->isGranted(SavedReportVoter::EDIT, $report),
             'canCreate' => $this->isGranted('create_custom_report'),
         ]);
@@ -136,7 +142,7 @@ final class ReportController extends AbstractController
 
         $settings = $this->mapper->fromArray($report->getSettings());
         [$range, $begin, $end] = $this->readRange($request);
-        $result = $this->buildResult($settings, $request, $range, $begin, $end);
+        $result = $this->buildResult($settings, $request, $range, $begin, $end, $this->readOffset($request));
 
         $name = (string) $report->getName();
         $filename = preg_replace('/[^A-Za-z0-9_-]+/', '-', $name);
@@ -261,6 +267,19 @@ final class ReportController extends AbstractController
         return [$range, $begin, $end];
     }
 
+    /**
+     * ?offset=-1 shows the period before the selected one, ?offset=1 the one after.
+     */
+    private function readOffset(Request $request): int
+    {
+        $offset = $request->query->get('offset');
+        if (!\is_string($offset) || preg_match('/^-?\d{1,4}$/', $offset) !== 1) {
+            return 0;
+        }
+
+        return max(-1200, min(1200, (int) $offset));
+    }
+
     private function readDate(mixed $value): ?\DateTimeImmutable
     {
         if (!\is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
@@ -294,7 +313,7 @@ final class ReportController extends AbstractController
         return $params;
     }
 
-    private function buildResult(ReportSettings $settings, Request $request, ?string $range, ?\DateTimeImmutable $begin, ?\DateTimeImmutable $end): ReportResult
+    private function buildResult(ReportSettings $settings, Request $request, ?string $range, ?\DateTimeImmutable $begin, ?\DateTimeImmutable $end, int $offset = 0): ReportResult
     {
         return $this->builder->build(
             $settings,
@@ -303,7 +322,8 @@ final class ReportController extends AbstractController
             $request->getLocale(),
             $range,
             $begin,
-            $end
+            $end,
+            $offset
         );
     }
 

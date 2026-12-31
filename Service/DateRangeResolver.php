@@ -12,9 +12,58 @@ use KimaiPlugin\ReportBuilderBundle\Model\ReportSettings;
 final class DateRangeResolver
 {
     /**
+     * @param int $offset moves the period: -1 is the period before, 1 the one after (a month for "this month",
+     *                    a week for "this week", the own length for fixed dates, ...)
      * @return array{0: \DateTimeImmutable, 1: \DateTimeImmutable} begin (00:00:00) and end (23:59:59)
      */
-    public function resolve(string $range, ?\DateTimeInterface $begin, ?\DateTimeInterface $end, DateTimeFactory $factory): array
+    public function resolve(string $range, ?\DateTimeInterface $begin, ?\DateTimeInterface $end, DateTimeFactory $factory, int $offset = 0): array
+    {
+        [$from, $to] = $this->resolveBase($range, $begin, $end, $factory);
+
+        if ($offset === 0) {
+            return [$from, $to];
+        }
+
+        return $this->shift($range, $from, $to, $offset);
+    }
+
+    /**
+     * @return array{0: \DateTimeImmutable, 1: \DateTimeImmutable}
+     */
+    private function shift(string $range, \DateTimeImmutable $from, \DateTimeImmutable $to, int $offset): array
+    {
+        $months = match ($range) {
+            ReportSettings::RANGE_THIS_MONTH, ReportSettings::RANGE_LAST_MONTH => 1,
+            ReportSettings::RANGE_THIS_QUARTER, ReportSettings::RANGE_LAST_QUARTER => 3,
+            ReportSettings::RANGE_THIS_YEAR, ReportSettings::RANGE_LAST_YEAR => 12,
+            default => 0,
+        };
+
+        // fixed dates that cover whole calendar months are moved month by month as well
+        if ($months === 0 && $range === ReportSettings::RANGE_CUSTOM
+            && $from->format('j') === '1' && $to->format('j') === $to->format('t')) {
+            $months = ((int) $to->format('Y') - (int) $from->format('Y')) * 12 + (int) $to->format('n') - (int) $from->format('n') + 1;
+        }
+
+        if ($months > 0) {
+            // calculated from the first day of a month, so there is no overflow at the end of short months
+            $first = $from->setDate((int) $from->format('Y'), (int) $from->format('n') + $months * $offset, 1);
+            $last = $first->setDate((int) $first->format('Y'), (int) $first->format('n') + $months, 0);
+
+            return [$first->setTime(0, 0, 0), $last->setTime(23, 59, 59)];
+        }
+
+        // everything else is moved by its own length in days
+        $days = (int) $from->setTime(0, 0, 0)->diff($to->setTime(0, 0, 0))->days + 1;
+        $move = \sprintf('%+d days', $days * $offset);
+
+        return [$from->modify($move)->setTime(0, 0, 0), $to->modify($move)->setTime(23, 59, 59)];
+    }
+
+    /**
+     * @return array{0: \DateTimeImmutable, 1: \DateTimeImmutable}
+     */
+    private function resolveBase(string $range, ?\DateTimeInterface $begin, ?\DateTimeInterface $end, DateTimeFactory $factory): array
     {
         $today = $factory->create('today');
 

@@ -48,14 +48,22 @@
                 </div>
                 <div class="col-auto rb-custom">
                     <label class="form-label" for="rb-begin">{{ 'begin'|trans }}</label>
-                    <input type="date" name="begin" id="rb-begin" class="form-control" value="{{ result.begin|date('Y-m-d', false) }}">
+                    <input type="date" name="begin" id="rb-begin" class="form-control" value="{{ (custom_begin ?? result.begin)|date('Y-m-d', false) }}">
                 </div>
                 <div class="col-auto rb-custom">
                     <label class="form-label" for="rb-end">{{ 'end'|trans }}</label>
-                    <input type="date" name="end" id="rb-end" class="form-control" value="{{ result.end|date('Y-m-d', false) }}">
+                    <input type="date" name="end" id="rb-end" class="form-control" value="{{ (custom_end ?? result.end)|date('Y-m-d', false) }}">
                 </div>
                 <div class="col-auto">
                     <button type="submit" class="btn btn-primary">{{ 'report_builder.action.show'|trans }}</button>
+                </div>
+                <div class="col-auto">
+                    {# step through the periods: a month back and forth for a monthly report, a week for a weekly one, ... #}
+                    <div class="btn-group" role="group" aria-label="{{ 'report_builder.field.date_range'|trans }}">
+                        <a class="btn btn-icon" id="rb-previous" title="{{ 'report_builder.action.previous'|trans }}" href="{{ path('report_builder_view', {'id': report.id}|merge(step_params)|merge({'offset': offset - 1})) }}">&lsaquo;</a>
+                        <a class="btn{% if offset == 0 %} disabled{% endif %}" id="rb-current" href="{{ path('report_builder_view', {'id': report.id}|merge(step_params)) }}">{{ result.begin|date_short }} – {{ result.end|date_short }}</a>
+                        <a class="btn btn-icon" id="rb-next" title="{{ 'report_builder.action.next'|trans }}" href="{{ path('report_builder_view', {'id': report.id}|merge(step_params)|merge({'offset': offset + 1})) }}">&rsaquo;</a>
+                    </div>
                 </div>
                 <div class="col-auto ms-auto">
                     <div class="btn-list">

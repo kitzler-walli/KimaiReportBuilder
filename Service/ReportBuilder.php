@@ -41,6 +41,7 @@ final class ReportBuilder
 
     /**
      * @param string|null $rangeOverride one of ReportSettings::RANGES, to look at another period without changing the report
+     * @param int $offset steps back (negative) or forward from that period, see DateRangeResolver
      */
     public function build(
         ReportSettings $settings,
@@ -50,11 +51,12 @@ final class ReportBuilder
         ?string $rangeOverride = null,
         ?\DateTimeInterface $beginOverride = null,
         ?\DateTimeInterface $endOverride = null,
+        int $offset = 0,
     ): ReportResult {
         if ($rangeOverride !== null && \in_array($rangeOverride, ReportSettings::RANGES, true)) {
-            [$begin, $end] = $this->dateRangeResolver->resolve($rangeOverride, $beginOverride, $endOverride, $dateFactory);
+            [$begin, $end] = $this->dateRangeResolver->resolve($rangeOverride, $beginOverride, $endOverride, $dateFactory, $offset);
         } else {
-            [$begin, $end] = $this->dateRangeResolver->resolve($settings->dateRange, $settings->begin, $settings->end, $dateFactory);
+            [$begin, $end] = $this->dateRangeResolver->resolve($settings->dateRange, $settings->begin, $settings->end, $dateFactory, $offset);
         }
 
         $groups = ReportSettings::cleanGroups($settings->groups);
