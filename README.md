@@ -31,13 +31,13 @@ costs, profit, the individual entries, a chart). The data is calculated every ti
 
 ## Installation
 
-Download the [latest release](https://github.com/kitzler-walli/ReportBuilderBundle/releases) and extract it, or
+Download the [latest release](https://github.com/kitzler-walli/KimaiReportBuilder/releases) and extract it, or
 clone the repository, so that the plugin ends up in `var/plugins/ReportBuilderBundle/` (the folder must have
 exactly this name):
 
 ```
 cd var/plugins/
-git clone https://github.com/kitzler-walli/ReportBuilderBundle.git
+git clone https://github.com/kitzler-walli/KimaiReportBuilder.git ReportBuilderBundle
 ```
 
 Then rebuild the cache and create the two database tables of the plugin:
@@ -88,7 +88,7 @@ is Kimai plus this plugin. `Tests/Scenario.php` describes the time entries all e
 
 ## Support
 
-Please report bugs and ideas in the [issue tracker](https://github.com/kitzler-walli/ReportBuilderBundle/issues).
+Please report bugs and ideas in the [issue tracker](https://github.com/kitzler-walli/KimaiReportBuilder/issues).
 Contact: Stephan Kitzler-Walli, KW software solutions GmbH, <stephan.kitzler-walli@kw.at>
 
 ## License
