@@ -13,6 +13,7 @@ use App\Entity\Activity;
 use App\Entity\Customer;
 use App\Entity\Project;
 use App\Entity\Tag;
+use App\Entity\TimesheetMeta;
 use App\Entity\User;
 use App\Repository\Query\TimesheetQuery;
 use App\Repository\TimesheetRepository;
@@ -44,6 +45,7 @@ final class ReportBuilder
         private readonly DateRangeResolver $dateRangeResolver,
         private readonly Security $security,
         private readonly TranslatorInterface $translator,
+        private readonly CustomFieldProvider $customFields,
     ) {
     }
 
@@ -116,9 +118,9 @@ final class ReportBuilder
 
             // the tags of the entries are only needed to group by them or to show them next to listed entries
             $groupByTag = \in_array(ReportSettings::GROUP_TAG, $groups, true);
-            $tagMap = ($groupByTag || $settings->showEntries) ? $this->fetchTags($query, $begin, $end) : [];
+            $tagMap = ($groupByTag || $settings->showEntries) ? $this->fetchTags($query, $settings, $begin, $end) : [];
 
-            $rows = $this->fetchRows($query, $begin, $end, $settings->showEntries && $settings->showDescriptions);
+            $rows = $this->fetchRows($query, $settings, $begin, $end, $settings->showEntries && $settings->showDescriptions);
             $truncated = $this->aggregate($root, $rows, $groups, $settings, $locale, $showRevenue || $showCost || $showProfit, $tagMap, $tagsCountedTwice);
         }
 
@@ -189,10 +191,11 @@ final class ReportBuilder
      *
      * @return iterable<array<string, mixed>>
      */
-    private function fetchRows(TimesheetQuery $query, \DateTimeInterface $begin, \DateTimeInterface $end, bool $withDescription): iterable
+    private function fetchRows(TimesheetQuery $query, ReportSettings $settings, \DateTimeInterface $begin, \DateTimeInterface $end, bool $withDescription): iterable
     {
         $qb = $this->timesheetRepository->getQueryBuilderForQuery($query);
         $this->restrictToPeriod($qb, $begin, $end);
+        $this->restrictToCustomFields($qb, $settings);
 
         // the repository only joins what its filters need
         $aliases = $qb->getAllAliases();
@@ -240,14 +243,58 @@ final class ReportBuilder
     }
 
     /**
+     * Filters on custom fields of the time entries. Filters for fields that do not exist (any more) are skipped.
+     *
+     * A yes-no field set to "no" also matches entries where the field was never filled in.
+     * All other fields match if their value contains the given text.
+     */
+    private function restrictToCustomFields(QueryBuilder $qb, ReportSettings $settings): void
+    {
+        if ($settings->customFields === []) {
+            return;
+        }
+
+        $defined = $this->customFields->getTimesheetFields();
+        $index = 0;
+        foreach ($settings->customFields as $name => $value) {
+            if (!isset($defined[$name]) || $value === '') {
+                continue;
+            }
+
+            $alias = 'rbMeta' . $index;
+            $nameParameter = 'rbMetaName' . $index;
+            $valueParameter = 'rbMetaValue' . $index;
+            ++$index;
+
+            $boolean = $defined[$name]['type'] === CustomFieldProvider::TYPE_BOOLEAN;
+            if ($boolean && $value !== ReportSettings::FILTER_YES && $value !== ReportSettings::FILTER_NO) {
+                continue;
+            }
+
+            $subQuery = \sprintf('SELECT %1$s.id FROM %2$s %1$s WHERE %1$s.timesheet = t AND %1$s.name = :%3$s', $alias, TimesheetMeta::class, $nameParameter);
+            $qb->setParameter($nameParameter, $name);
+
+            if ($boolean) {
+                $exists = $qb->expr()->exists($subQuery . \sprintf(' AND %s.value IN (:%s)', $alias, $valueParameter));
+                $qb->andWhere($value === ReportSettings::FILTER_YES ? $exists : $qb->expr()->not($exists));
+                $qb->setParameter($valueParameter, ['1', 'true']);
+            } else {
+                $qb->andWhere($qb->expr()->exists($subQuery . \sprintf(' AND %s.value LIKE :%s', $alias, $valueParameter)));
+                $qb->setParameter($valueParameter, '%' . addcslashes($value, '%_\\') . '%');
+            }
+        }
+    }
+
+    /**
      * The tags of all matching time entries, with the same filters and permissions as the entries themselves.
      *
      * @return array<int, int[]> timesheet ID => tag IDs
      */
-    private function fetchTags(TimesheetQuery $query, \DateTimeInterface $begin, \DateTimeInterface $end): array
+    private function fetchTags(TimesheetQuery $query, ReportSettings $settings, \DateTimeInterface $begin, \DateTimeInterface $end): array
     {
         $qb = $this->timesheetRepository->getQueryBuilderForQuery($query);
         $this->restrictToPeriod($qb, $begin, $end);
+        $this->restrictToCustomFields($qb, $settings);
         $qb->resetDQLPart('select');
         $qb->resetDQLPart('orderBy');
         $qb->select('t.id AS id', 'rbTag.id AS tagId');

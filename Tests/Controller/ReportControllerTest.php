@@ -17,6 +17,7 @@ use App\Tests\Controller\AbstractControllerBaseTestCase;
 use App\User\PermissionService;
 use KimaiPlugin\ReportBuilderBundle\Controller\ReportController;
 use KimaiPlugin\ReportBuilderBundle\Entity\SavedReport;
+use KimaiPlugin\ReportBuilderBundle\Form\ReportSettingsForm;
 use KimaiPlugin\ReportBuilderBundle\Tests\Scenario;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -450,6 +451,8 @@ class ReportControllerTest extends AbstractControllerBaseTestCase
             'saved_report_form[settingsModel][users]' => [$this->data->john->getId(), $this->data->tony->getId()],
             'saved_report_form[settingsModel][teams]' => [$this->data->blue->getId()],
             'saved_report_form[settingsModel][tags]' => [$this->data->urgent->getId(), $this->data->internal->getId()],
+            'saved_report_form[settingsModel][' . ReportSettingsForm::customFieldName('extra_charge') . ']' => 'yes',
+            'saved_report_form[settingsModel][' . ReportSettingsForm::customFieldName('ticket') . ']' => 'ABC',
             'saved_report_form[settingsModel][billable]' => 'yes',
             'saved_report_form[settingsModel][exported]' => 'no',
             'saved_report_form[settingsModel][group1]' => 'user',
@@ -478,6 +481,7 @@ class ReportControllerTest extends AbstractControllerBaseTestCase
             'users' => [$this->data->john->getId(), $this->data->tony->getId()],
             'teams' => [$this->data->blue->getId()],
             'tags' => [$this->data->urgent->getId(), $this->data->internal->getId()],
+            'customFields' => ['extra_charge' => 'yes', 'ticket' => 'ABC'],
             'billable' => 'yes',
             'exported' => 'no',
             // the gap and the repeated level are removed
@@ -491,11 +495,11 @@ class ReportControllerTest extends AbstractControllerBaseTestCase
             'chart' => 'pie',
         ], $report->getSettings());
 
-        // the new report is shown right away: entries 1 and 4 match all filters
+        // the new report is shown right away: only entry 1 matches all filters
         $client->followRedirect();
         $this->assertSuccessResponse($client);
         $this->assertHasFlashSuccess($client);
-        self::assertSame('2:15', $this->total($client)[0]);
+        self::assertSame('1:30', $this->total($client)[0]);
     }
 
     public function testCreateWithMinimalInput(): void
@@ -704,6 +708,38 @@ class ReportControllerTest extends AbstractControllerBaseTestCase
         self::assertFalse($settings['showEntries']);
         self::assertSame(30, $settings['rounding']);
         self::assertSame(1, $this->reportCount());
+    }
+
+    public function testCustomFieldFilterInReportAndForm(): void
+    {
+        $client = $this->login();
+        $id = $this->report($this->data->susan, 'Extra', ['groups' => ['user'], 'customFields' => ['extra_charge' => 'yes', 'deleted_field' => 'x']]);
+
+        // entries 1 (john, 90 minutes) and 4 (tony, 45 minutes)
+        $this->assertAccessIsGranted($client, '/reporting/builder/' . $id);
+        self::assertSame(['John Doe' => ['1:30'], 'tony_teamlead' => ['0:45']], $this->table($client));
+
+        $this->request($client, '/reporting/builder/' . $id . '/export/csv');
+        self::assertSame([['User', 'Entries', 'Hours'], ['John Doe', '1', '1.50'], ['tony_teamlead', '1', '0.75']], $this->csv($client));
+
+        $this->assertAccessIsGranted($client, '/reporting/builder/' . $id . '/edit');
+        $form = $client->getCrawler()->filter(self::FORM)->form();
+        $extra = 'saved_report_form[settingsModel][' . ReportSettingsForm::customFieldName('extra_charge') . ']';
+        $ticket = 'saved_report_form[settingsModel][' . ReportSettingsForm::customFieldName('ticket') . ']';
+        self::assertSame('yes', $form->getValues()[$extra]);
+        self::assertSame('', $form->getValues()[$ticket]);
+        // the fields are labelled like the custom fields
+        self::assertStringContainsString('Extra charge', $this->content($client));
+        self::assertStringContainsString('Ticket', $this->content($client));
+        self::assertStringNotContainsString('Secret', $this->content($client));
+
+        $client->submit($form, [$extra => 'no', $ticket => 'ABC']);
+        $this->assertIsRedirect($client, '/reporting/builder/' . $id);
+        self::assertSame(['extra_charge' => 'no', 'ticket' => 'ABC'], $this->find($id)?->getSettings()['customFields']);
+
+        // "no" and a ticket with ABC: entry 5 of tony
+        $client->followRedirect();
+        self::assertSame(['tony_teamlead' => ['2:00']], $this->table($client));
     }
 
     public function testEditWithInvalidInputKeepsTheReport(): void

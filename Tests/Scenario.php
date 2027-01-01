@@ -15,6 +15,7 @@ use App\Entity\Project;
 use App\Entity\Tag;
 use App\Entity\Team;
 use App\Entity\Timesheet;
+use App\Entity\TimesheetMeta;
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -115,7 +116,23 @@ final class Scenario
         $this->entries[7] = $this->entry($this->anna, $this->apollo, $this->meeting, '2026-02-03 23:30', 61, 0, 0, false, false, [$this->urgent], null);
         $this->entries[8] = $this->entry($this->john, $this->alpha, $this->development, '2026-01-07 08:00', null, 0, 0, true, false, [], 'Still running');
 
+        // custom fields, see CustomFieldSubscriber: "extra charge" yes for 1 and 4, explicitly no for 2, never filled in for the rest
+        $this->meta(1, 'extra_charge', '1');
+        $this->meta(1, 'ticket', 'ABC-1');
+        $this->meta(2, 'extra_charge', '0');
+        $this->meta(3, 'extra_charge', '');
+        $this->meta(4, 'extra_charge', '1');
+        $this->meta(4, 'ticket', 'XYZ-22');
+        $this->meta(5, 'ticket', 'ABC-7');
+        $this->meta(6, 'ticket', '100%_done');
+        $this->meta(7, 'secret', 'ABC-1');
+
         $this->flush();
+    }
+
+    private function meta(int $entry, string $name, string $value): void
+    {
+        $this->entries[$entry]->setMetaField((new TimesheetMeta())->setName($name)->setValue($value));
     }
 
     public function customer(string $name, string $currency, ?string $color): Customer

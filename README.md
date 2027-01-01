@@ -68,6 +68,10 @@ commands from the installation again.
   changed, and the exports use the period that is shown.
 - Running time entries (without end) are not included.
 - The tag filter selects entries that have at least one of the chosen tags.
+- Custom fields of time entries (for example from the "Custom fields" plugin) can be used as filters. They show up
+  in the report settings automatically: yes-no fields as "All / Yes / No", all other fields as a text the value
+  has to contain. "No" also matches entries where the field was never filled in. Fields that are hidden, or that
+  only exist for single customers, projects or activities, are not offered.
 - When grouping by tag, an entry with several tags is counted under each of its tags. Levels above the tag
   level and the grand total count every entry once, so the tag groups can add up to more than the total.
 - Rounding rounds every entry up to the chosen number of minutes. Only the duration is rounded, revenue and

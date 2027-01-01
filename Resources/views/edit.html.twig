@@ -45,6 +45,10 @@
             <div class="row">
                 <div class="col-md-2">{{ form_row(s.billable) }}</div>
                 <div class="col-md-2">{{ form_row(s.exported) }}</div>
+                {# filters for the custom fields of time entries, if this Kimai has any #}
+                {% for field in s|filter(field => field.vars.name starts with 'cf_') %}
+                    <div class="col-md-{{ field.vars.choices is defined ? '2' : '3' }}">{{ form_row(field) }}</div>
+                {% endfor %}
             </div>
 
             <h4 class="mt-3">{{ 'report_builder.section.grouping'|trans }}</h4>

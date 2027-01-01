@@ -49,6 +49,7 @@ class ReportSettingsTest extends TestCase
         self::assertSame([], $sut->users);
         self::assertSame([], $sut->teams);
         self::assertSame([], $sut->tags);
+        self::assertSame([], $sut->customFields);
         self::assertSame(ReportSettings::FILTER_ALL, $sut->billable);
         self::assertSame(ReportSettings::FILTER_ALL, $sut->exported);
         self::assertSame([ReportSettings::GROUP_CUSTOMER, ReportSettings::GROUP_PROJECT], $sut->groups);

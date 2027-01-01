@@ -94,6 +94,7 @@ class SettingsMapperTest extends TestCase
             'users' => [],
             'teams' => [],
             'tags' => [],
+            'customFields' => [],
             'billable' => 'all',
             'exported' => 'all',
             'groups' => ['customer', 'project'],
@@ -119,6 +120,7 @@ class SettingsMapperTest extends TestCase
         $settings->users = [self::entity(User::class, 2), self::entity(User::class, null)];
         $settings->teams = [self::entity(Team::class, 4)];
         $settings->tags = [self::entity(Tag::class, 5), self::entity(Tag::class, 6)];
+        $settings->customFields = ['extra_charge' => 'yes', 'ticket' => '  ABC  ', 'empty' => ''];
         $settings->billable = ReportSettings::FILTER_YES;
         $settings->exported = ReportSettings::FILTER_NO;
         $settings->groups = ['user', 'foo', 'user', 'tag'];
@@ -143,6 +145,8 @@ class SettingsMapperTest extends TestCase
             'users' => [2],
             'teams' => [4],
             'tags' => [5, 6],
+            // trimmed, filters without value are dropped
+            'customFields' => ['extra_charge' => 'yes', 'ticket' => 'ABC'],
             'billable' => 'yes',
             'exported' => 'no',
             'groups' => ['user', 'tag'],
@@ -253,6 +257,7 @@ class SettingsMapperTest extends TestCase
             'users' => [2],
             'teams' => [4],
             'tags' => [5, 6],
+            'customFields' => ['extra_charge' => 'no', 'ticket' => 'ABC-1'],
             'billable' => 'yes',
             'exported' => 'no',
             'groups' => ['user', 'tag', 'month', 'day'],
@@ -342,6 +347,46 @@ class SettingsMapperTest extends TestCase
         $settings = $this->sut()->fromArray($data);
 
         self::assertSame($expected, $settings->{$property});
+    }
+
+    /**
+     * @return iterable<string, array{0: mixed, 1: array<string, string>}>
+     */
+    public static function getCustomFields(): iterable
+    {
+        yield 'valid' => [['extra_charge' => 'yes', 'ticket' => 'ABC'], ['extra_charge' => 'yes', 'ticket' => 'ABC']];
+        yield 'missing' => [null, []];
+        yield 'no list' => ['extra_charge=yes', []];
+        yield 'empty and blank values' => [['a' => '', 'b' => '   ', 'c' => 'x'], ['c' => 'x']];
+        yield 'values are trimmed' => [['a' => '  x y  '], ['a' => 'x y']];
+        yield 'values that are no text' => [['a' => 1, 'b' => true, 'c' => ['x'], 'd' => null, 'e' => 'ok'], ['e' => 'ok']];
+        yield 'fields without name' => [['yes', 'no', '' => 'x', 'named' => 'y'], ['named' => 'y']];
+        yield 'long values are cut' => [['a' => str_repeat('ä', 300)], ['a' => str_repeat('ä', 200)]];
+    }
+
+    /**
+     * @param array<string, string> $expected
+     */
+    #[DataProvider('getCustomFields')]
+    public function testCustomFieldFilters(mixed $stored, array $expected): void
+    {
+        $sut = $this->sut();
+
+        self::assertSame($expected, $sut->fromArray(['customFields' => $stored])->customFields);
+        self::assertSame($expected, SettingsMapper::cleanCustomFields($stored));
+    }
+
+    public function testNotMoreThanTwentyCustomFieldFilters(): void
+    {
+        $filters = [];
+        for ($i = 1; $i <= 30; ++$i) {
+            $filters['field' . $i] = 'x';
+        }
+
+        $clean = SettingsMapper::cleanCustomFields($filters);
+
+        self::assertCount(20, $clean);
+        self::assertSame('field1', array_key_first($clean));
     }
 
     public function testEveryKnownValueIsRestored(): void

@@ -18,6 +18,7 @@ use App\Timesheet\DateTimeFactory;
 use KimaiPlugin\ReportBuilderBundle\Model\ReportGroup;
 use KimaiPlugin\ReportBuilderBundle\Model\ReportResult;
 use KimaiPlugin\ReportBuilderBundle\Model\ReportSettings;
+use KimaiPlugin\ReportBuilderBundle\Service\CustomFieldProvider;
 use KimaiPlugin\ReportBuilderBundle\Service\DateRangeResolver;
 use KimaiPlugin\ReportBuilderBundle\Service\ReportBuilder;
 use KimaiPlugin\ReportBuilderBundle\Tests\Scenario;
@@ -72,6 +73,7 @@ class ReportBuilderTest extends KernelTestCase
             new DateRangeResolver(new MockClock(new \DateTimeImmutable('2026-02-10 12:00:00', new \DateTimeZone(Scenario::TIMEZONE)))),
             $container->get('security.helper'),
             $container->get('translator'),
+            $container->get(CustomFieldProvider::class),
         );
 
         return $sut->build(
@@ -268,6 +270,22 @@ class ReportBuilderTest extends KernelTestCase
         yield 'tag' => [static function (ReportSettings $s, Scenario $d): void { $s->tags = [$d->urgent]; }, [1, 3, 7]];
         yield 'other tag' => [static function (ReportSettings $s, Scenario $d): void { $s->tags = [$d->internal]; }, [3, 4]];
         yield 'one of two tags, every entry once' => [static function (ReportSettings $s, Scenario $d): void { $s->tags = [$d->urgent, $d->internal]; }, [1, 3, 4, 7]];
+        yield 'custom field: yes' => [static function (ReportSettings $s): void { $s->customFields = ['extra_charge' => 'yes']; }, [1, 4]];
+        yield 'custom field: no, also where it was never filled in' => [static function (ReportSettings $s): void { $s->customFields = ['extra_charge' => 'no']; }, [2, 3, 5, 6, 7]];
+        yield 'custom field: yes-no field with another value is no filter' => [static function (ReportSettings $s): void { $s->customFields = ['extra_charge' => '1']; }, [1, 2, 3, 4, 5, 6, 7]];
+        yield 'custom field: text' => [static function (ReportSettings $s): void { $s->customFields = ['ticket' => 'ABC-1']; }, [1]];
+        yield 'custom field: part of the text' => [static function (ReportSettings $s): void { $s->customFields = ['ticket' => 'ABC']; }, [1, 5]];
+        yield 'custom field: text without case' => [static function (ReportSettings $s): void { $s->customFields = ['ticket' => 'xyz']; }, [4]];
+        yield 'custom field: text that nobody has' => [static function (ReportSettings $s): void { $s->customFields = ['ticket' => 'nothing']; }, []];
+        yield 'custom field: percent sign is a normal character' => [static function (ReportSettings $s): void { $s->customFields = ['ticket' => '%']; }, [6]];
+        yield 'custom field: underscore is a normal character' => [static function (ReportSettings $s): void { $s->customFields = ['ticket' => '_']; }, [6]];
+        yield 'custom field: two fields' => [static function (ReportSettings $s): void { $s->customFields = ['extra_charge' => 'yes', 'ticket' => 'XYZ']; }, [4]];
+        yield 'custom field: together with other filters' => [static function (ReportSettings $s, Scenario $d): void { $s->customFields = ['extra_charge' => 'yes'];
+            $s->users = [$d->john]; }, [1]];
+        yield 'custom field: empty filter' => [static function (ReportSettings $s): void { $s->customFields = ['ticket' => '']; }, [1, 2, 3, 4, 5, 6, 7]];
+        yield 'custom field: field that does not exist is skipped' => [static function (ReportSettings $s): void { $s->customFields = ['deleted_field' => 'yes']; }, [1, 2, 3, 4, 5, 6, 7]];
+        yield 'custom field: field that is hidden from users is skipped' => [static function (ReportSettings $s): void { $s->customFields = ['secret' => 'ABC-1']; }, [1, 2, 3, 4, 5, 6, 7]];
+        yield 'custom field: quotes in the text' => [static function (ReportSettings $s): void { $s->customFields = ['ticket' => "' OR '1'='1"]; }, []];
         yield 'billable' => [static function (ReportSettings $s): void { $s->billable = ReportSettings::FILTER_YES; }, [1, 3, 4, 5, 6]];
         yield 'not billable' => [static function (ReportSettings $s): void { $s->billable = ReportSettings::FILTER_NO; }, [2, 7]];
         yield 'exported' => [static function (ReportSettings $s): void { $s->exported = ReportSettings::FILTER_YES; }, [3, 5]];
@@ -587,6 +605,20 @@ class ReportBuilderTest extends KernelTestCase
 
         self::assertFalse($result->tagsCountedTwice);
         self::assertSame(91, array_sum($this->minutes($result->root)));
+    }
+
+    public function testCustomFieldFilterWithTagGrouping(): void
+    {
+        // the filter also applies to the tags that are loaded for the groups
+        $settings = $this->settings();
+        $settings->customFields = ['extra_charge' => 'yes'];
+        $settings->groups = ['tag'];
+
+        $result = $this->build($settings);
+
+        self::assertSame(['internal' => 45, 'urgent' => 90], $this->minutes($result->root));
+        self::assertSame(135 * 60, $result->root->duration);
+        self::assertFalse($result->tagsCountedTwice);
     }
 
     public function testTagFilterAndTagGrouping(): void

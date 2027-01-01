@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+- Filter by custom fields of time entries: yes-no fields with "All / Yes / No", other fields by a text they contain
+
 ## 1.0.1
 
 - Periods select time entries by the day they were recorded on, as Kimai's own reports do. Before, the period was

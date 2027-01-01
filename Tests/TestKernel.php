@@ -11,6 +11,7 @@ namespace KimaiPlugin\ReportBuilderBundle\Tests;
 
 use App\Kernel;
 use KimaiPlugin\ReportBuilderBundle\ReportBuilderBundle;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
  * Kimai does not load plugins in its test environment, so the tests boot this kernel:
@@ -22,6 +23,14 @@ final class TestKernel extends Kernel
     {
         yield from parent::registerBundles();
         yield new ReportBuilderBundle();
+    }
+
+    protected function build(ContainerBuilder $container): void
+    {
+        parent::build($container);
+
+        // custom fields for time entries, see CustomFieldSubscriber
+        $container->register(CustomFieldSubscriber::class, CustomFieldSubscriber::class)->addTag('kernel.event_subscriber');
     }
 
     public function getProjectDir(): string

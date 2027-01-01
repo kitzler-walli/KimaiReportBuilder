@@ -326,6 +326,10 @@
         <source>report_builder.action.next</source>
         <target>Nächster Zeitraum</target>
       </trans-unit>
+      <trans-unit id="report_builder.help.custom_field_text" resname="report_builder.help.custom_field_text">
+        <source>report_builder.help.custom_field_text</source>
+        <target>enthält …</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

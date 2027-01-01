@@ -17,11 +17,14 @@ use App\Form\Type\TeamType;
 use App\Form\Type\UserType;
 use Doctrine\ORM\EntityRepository;
 use KimaiPlugin\ReportBuilderBundle\Model\ReportSettings;
+use KimaiPlugin\ReportBuilderBundle\Service\CustomFieldProvider;
+use KimaiPlugin\ReportBuilderBundle\Service\SettingsMapper;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\DateType;
+use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
@@ -32,6 +35,18 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
  */
 final class ReportSettingsForm extends AbstractType
 {
+    public function __construct(private readonly CustomFieldProvider $customFields)
+    {
+    }
+
+    /**
+     * Custom fields can have any name, the form fields get a name that is safe in HTML.
+     */
+    public static function customFieldName(string $name): string
+    {
+        return 'cf_' . substr(md5($name), 0, 12);
+    }
+
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $ranges = [];
@@ -119,6 +134,25 @@ final class ReportSettingsForm extends AbstractType
             ])
         ;
 
+        // one filter per custom field of the time entries
+        $customFields = $this->customFields->getTimesheetFields();
+        foreach ($customFields as $name => $field) {
+            if ($field['type'] === CustomFieldProvider::TYPE_BOOLEAN) {
+                $builder->add(self::customFieldName($name), ChoiceType::class, [
+                    'label' => $field['label'],
+                    'choices' => $yesNo,
+                    'mapped' => false,
+                ]);
+            } else {
+                $builder->add(self::customFieldName($name), TextType::class, [
+                    'label' => $field['label'],
+                    'required' => false,
+                    'mapped' => false,
+                    'attr' => ['maxlength' => 200, 'placeholder' => 'report_builder.help.custom_field_text'],
+                ]);
+            }
+        }
+
         foreach ([1, 2, 3, 4] as $level) {
             $builder->add('group' . $level, ChoiceType::class, [
                 'label' => 'report_builder.field.group' . $level,
@@ -130,21 +164,33 @@ final class ReportSettingsForm extends AbstractType
         }
 
         // the four level fields together make up the ordered list of groups
-        $builder->addEventListener(FormEvents::POST_SET_DATA, static function (FormEvent $event): void {
+        $builder->addEventListener(FormEvents::POST_SET_DATA, static function (FormEvent $event) use ($customFields): void {
             $settings = $event->getData();
             if (!($settings instanceof ReportSettings)) {
                 return;
+            }
+            foreach ($customFields as $name => $field) {
+                $default = $field['type'] === CustomFieldProvider::TYPE_BOOLEAN ? ReportSettings::FILTER_ALL : null;
+                $event->getForm()->get(self::customFieldName($name))->setData($settings->customFields[$name] ?? $default);
             }
             foreach ([1, 2, 3, 4] as $level) {
                 $event->getForm()->get('group' . $level)->setData($settings->groups[$level - 1] ?? null);
             }
         });
 
-        $builder->addEventListener(FormEvents::POST_SUBMIT, static function (FormEvent $event): void {
+        $builder->addEventListener(FormEvents::POST_SUBMIT, static function (FormEvent $event) use ($customFields): void {
             $settings = $event->getData();
             if (!($settings instanceof ReportSettings)) {
                 return;
             }
+            $filters = [];
+            foreach ($customFields as $name => $field) {
+                $value = $event->getForm()->get(self::customFieldName($name))->getData();
+                if (\is_string($value) && $value !== ReportSettings::FILTER_ALL) {
+                    $filters[$name] = $value;
+                }
+            }
+            $settings->customFields = SettingsMapper::cleanCustomFields($filters);
             $groups = [];
             foreach ([1, 2, 3, 4] as $level) {
                 $groups[] = $event->getForm()->get('group' . $level)->getData();

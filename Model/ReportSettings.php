@@ -92,6 +92,14 @@ final class ReportSettings
     /** @var Tag[] entries that have at least one of these tags */
     public array $tags = [];
 
+    /**
+     * Filters on custom fields of the time entries: field name => "yes" / "no" for yes-no fields,
+     * a text the value has to contain for all other fields.
+     *
+     * @var array<string, string>
+     */
+    public array $customFields = [];
+
     #[Assert\Choice(choices: [self::FILTER_ALL, self::FILTER_YES, self::FILTER_NO])]
     public string $billable = self::FILTER_ALL;
     #[Assert\Choice(choices: [self::FILTER_ALL, self::FILTER_YES, self::FILTER_NO])]

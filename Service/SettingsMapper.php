@@ -44,6 +44,7 @@ final class SettingsMapper
             'users' => $this->ids($settings->users),
             'teams' => $this->ids($settings->teams),
             'tags' => $this->ids($settings->tags),
+            'customFields' => self::cleanCustomFields($settings->customFields),
             'billable' => $settings->billable,
             'exported' => $settings->exported,
             'groups' => ReportSettings::cleanGroups($settings->groups),
@@ -76,6 +77,7 @@ final class SettingsMapper
         $settings->users = $this->entities(User::class, $data['users'] ?? []);
         $settings->teams = $this->entities(Team::class, $data['teams'] ?? []);
         $settings->tags = $this->entities(Tag::class, $data['tags'] ?? []);
+        $settings->customFields = self::cleanCustomFields($data['customFields'] ?? []);
 
         $filter = [ReportSettings::FILTER_ALL, ReportSettings::FILTER_YES, ReportSettings::FILTER_NO];
         $settings->billable = $this->choice($data['billable'] ?? null, $filter, ReportSettings::FILTER_ALL);
@@ -100,6 +102,31 @@ final class SettingsMapper
         );
 
         return $settings;
+    }
+
+    /**
+     * Keeps the filters that have a field name and a value.
+     *
+     * @return array<string, string>
+     */
+    public static function cleanCustomFields(mixed $filters): array
+    {
+        if (!\is_array($filters)) {
+            return [];
+        }
+
+        $clean = [];
+        foreach ($filters as $name => $value) {
+            if (!\is_string($name) || $name === '' || !\is_string($value)) {
+                continue;
+            }
+            $value = mb_substr(trim($value), 0, 200);
+            if ($value !== '') {
+                $clean[$name] = $value;
+            }
+        }
+
+        return \array_slice($clean, 0, 20, true);
     }
 
     /**

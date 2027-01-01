@@ -82,6 +82,7 @@ class ReportSettingsFormTest extends KernelTestCase
 
         self::assertSame([
             'dateRange', 'begin', 'end', 'customers', 'projects', 'activities', 'users', 'teams', 'tags', 'billable', 'exported',
+            ReportSettingsForm::customFieldName('extra_charge'), ReportSettingsForm::customFieldName('ticket'),
             'group1', 'group2', 'group3', 'group4',
             'showEntries', 'showDescriptions', 'showRevenue', 'showCost', 'showProfit', 'rounding', 'chart',
         ], array_keys($form->all()));
@@ -107,6 +108,46 @@ class ReportSettingsFormTest extends KernelTestCase
             $tags[] = $choice->label;
         }
         self::assertSame(['internal', 'urgent'], $tags);
+    }
+
+    public function testCustomFieldFilters(): void
+    {
+        $extra = ReportSettingsForm::customFieldName('extra_charge');
+        $ticket = ReportSettingsForm::customFieldName('ticket');
+        self::assertMatchesRegularExpression('/^cf_[a-f0-9]{12}$/', $extra);
+        self::assertNotSame($extra, $ticket);
+        self::assertSame(ReportSettingsForm::customFieldName('Ünïcödé field / with "everything"'), ReportSettingsForm::customFieldName('Ünïcödé field / with "everything"'));
+
+        // one field per visible custom field, labelled like the custom field
+        $form = $this->form();
+        self::assertSame('Extra charge', $form->get($extra)->getConfig()->getOption('label'));
+        self::assertSame(['all', 'yes', 'no'], $this->choices($form, $extra));
+        self::assertSame('all', $form->get($extra)->getData());
+        self::assertSame('Ticket', $form->get($ticket)->getConfig()->getOption('label'));
+        self::assertNull($form->get($ticket)->getData());
+        self::assertFalse($form->has(ReportSettingsForm::customFieldName('secret')));
+
+        // the form shows the filters of the report
+        $settings = new ReportSettings();
+        $settings->customFields = ['extra_charge' => 'no', 'ticket' => 'ABC', 'deleted_field' => 'x'];
+        $form = $this->form($settings);
+        self::assertSame('no', $form->get($extra)->getData());
+        self::assertSame('ABC', $form->get($ticket)->getData());
+
+        $base = ['dateRange' => 'this_month', 'billable' => 'all', 'exported' => 'all', 'rounding' => '0', 'chart' => 'bar', 'group1' => 'customer'];
+
+        $settings = $this->submit($base + [$extra => 'yes', $ticket => '  ABC-1 ']);
+        self::assertSame(['extra_charge' => 'yes', 'ticket' => 'ABC-1'], $settings->customFields);
+
+        // "all" and an empty text are no filter; a filter for a field that is gone is dropped when the report is saved
+        $old = new ReportSettings();
+        $old->customFields = ['extra_charge' => 'yes', 'deleted_field' => 'x'];
+        $settings = $this->submit($base + [$extra => 'all', $ticket => ''], $old);
+        self::assertSame([], $settings->customFields);
+
+        $form = $this->form();
+        $form->submit($base + [$extra => 'maybe']);
+        self::assertFalse($form->isValid());
     }
 
     public function testFormShowsTheGroupsOfTheReport(): void
