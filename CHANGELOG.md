@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1
+
+- Periods select time entries by the day they were recorded on, as Kimai's own reports do. Before, the period was
+  taken in the timezone of the viewer, so entries recorded in another timezone could appear under a day, week or
+  month outside the period.
+- Listed entries are sorted by day and the start time that is shown
+
 ## 1.0.0
 
 Compatible with Kimai 2.78.0 and newer.

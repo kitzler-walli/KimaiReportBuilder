@@ -19,6 +19,7 @@ use App\Repository\TimesheetRepository;
 use App\Timesheet\DateTimeFactory;
 use Doctrine\ORM\AbstractQuery;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\QueryBuilder;
 use KimaiPlugin\ReportBuilderBundle\Model\ReportGroup;
 use KimaiPlugin\ReportBuilderBundle\Model\ReportResult;
 use KimaiPlugin\ReportBuilderBundle\Model\ReportSettings;
@@ -86,8 +87,6 @@ final class ReportBuilder
         if ($users !== null) {
             $query = new TimesheetQuery();
             $query->setCurrentUser($viewer);
-            $query->setBegin($begin);
-            $query->setEnd($end);
             $query->setState(TimesheetQuery::STATE_STOPPED);
 
             foreach ($users as $user) {
@@ -117,9 +116,9 @@ final class ReportBuilder
 
             // the tags of the entries are only needed to group by them or to show them next to listed entries
             $groupByTag = \in_array(ReportSettings::GROUP_TAG, $groups, true);
-            $tagMap = ($groupByTag || $settings->showEntries) ? $this->fetchTags($query) : [];
+            $tagMap = ($groupByTag || $settings->showEntries) ? $this->fetchTags($query, $begin, $end) : [];
 
-            $rows = $this->fetchRows($query, $settings->showEntries && $settings->showDescriptions);
+            $rows = $this->fetchRows($query, $begin, $end, $settings->showEntries && $settings->showDescriptions);
             $truncated = $this->aggregate($root, $rows, $groups, $settings, $locale, $showRevenue || $showCost || $showProfit, $tagMap, $tagsCountedTwice);
         }
 
@@ -190,9 +189,10 @@ final class ReportBuilder
      *
      * @return iterable<array<string, mixed>>
      */
-    private function fetchRows(TimesheetQuery $query, bool $withDescription): iterable
+    private function fetchRows(TimesheetQuery $query, \DateTimeInterface $begin, \DateTimeInterface $end, bool $withDescription): iterable
     {
         $qb = $this->timesheetRepository->getQueryBuilderForQuery($query);
+        $this->restrictToPeriod($qb, $begin, $end);
 
         // the repository only joins what its filters need
         $aliases = $qb->getAllAliases();
@@ -221,10 +221,22 @@ final class ReportBuilder
         if ($withDescription) {
             $qb->addSelect('t.description AS description');
         }
-        $qb->orderBy('t.begin', 'ASC')->addOrderBy('t.id', 'ASC');
+        $qb->orderBy('t.date', 'ASC')->addOrderBy('t.begin', 'ASC')->addOrderBy('t.id', 'ASC');
         $qb->setMaxResults(null);
 
         return $qb->getQuery()->toIterable([], AbstractQuery::HYDRATE_ARRAY);
+    }
+
+    /**
+     * A period is a range of calendar days. An entry belongs to the day it was recorded on, in the timezone it
+     * was recorded in - the same date Kimai uses for its own reports and the one the report groups by.
+     * So an entry can never show up under a day, week or month outside the period, wherever the viewer lives.
+     */
+    private function restrictToPeriod(QueryBuilder $qb, \DateTimeInterface $begin, \DateTimeInterface $end): void
+    {
+        $qb->andWhere($qb->expr()->between('t.date', ':rbBegin', ':rbEnd'))
+            ->setParameter('rbBegin', $begin->format('Y-m-d'))
+            ->setParameter('rbEnd', $end->format('Y-m-d'));
     }
 
     /**
@@ -232,9 +244,10 @@ final class ReportBuilder
      *
      * @return array<int, int[]> timesheet ID => tag IDs
      */
-    private function fetchTags(TimesheetQuery $query): array
+    private function fetchTags(TimesheetQuery $query, \DateTimeInterface $begin, \DateTimeInterface $end): array
     {
         $qb = $this->timesheetRepository->getQueryBuilderForQuery($query);
+        $this->restrictToPeriod($qb, $begin, $end);
         $qb->resetDQLPart('select');
         $qb->resetDQLPart('orderBy');
         $qb->select('t.id AS id', 'rbTag.id AS tagId');
@@ -497,6 +510,9 @@ final class ReportBuilder
             $entry['dayLabel'] = $date === false ? $entry['day'] : $this->formatDate($date, $locale);
             $group->entries[$index] = $entry;
         }
+
+        // by day and local start time, which is how they are shown (entries can come from different timezones)
+        usort($group->entries, static fn (array $a, array $b) => [$a['day'], $a['from'], $a['id']] <=> [$b['day'], $b['from'], $b['id']]);
 
         foreach ($group->children as $child) {
             $this->label($child, $names, $locale);

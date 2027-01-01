@@ -8,9 +8,9 @@ costs, profit, the individual entries, a chart). The data is calculated every ti
 
 ![A report with chart, grouped by customer and project](screenshots/view.webp)
 
-| Grouped by month and billable | Report settings | List of reports |
-|---|---|---|
-| ![Report grouped by month](screenshots/months.webp) | ![Settings of a report](screenshots/edit.webp) | ![List of saved reports](screenshots/list.webp) |
+| Grouped by month and billable | Individual time entries | Report settings | List of reports |
+|---|---|---|---|
+| ![Report grouped by month](screenshots/months.webp) | ![Report listing the time entries of a week](screenshots/entries.webp) | ![Settings of a report](screenshots/edit.webp) | ![List of saved reports](screenshots/list.webp) |
 
 ## Who sees what
 
@@ -74,8 +74,8 @@ commands from the installation again.
   costs stay as recorded.
 - At most 2000 individual entries are listed; above that only the groups and totals are shown.
 - Exports: XLSX, CSV (semicolon separated, decimal separator of the user's language) and PDF.
-- A period covers the days of the person looking at the report, in his or her timezone. Entries are grouped by
-  the date they were recorded on.
+- A period is a range of calendar days. An entry belongs to the day it was recorded on, in the timezone it was
+  recorded in, as in Kimai's own reports. Only "today" depends on the timezone of the person looking at the report.
 
 ## Tests
 

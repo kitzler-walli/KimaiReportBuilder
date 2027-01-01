@@ -86,7 +86,7 @@ final class Scenario
         $this->tony->setAlias(null);
         $this->anna->setAlias('Anna Smith');
         foreach ([$this->john, $this->tony, $this->anna, $this->susan] as $user) {
-            // a report covers the days of its viewer, so all of them work in the timezone of the entries
+            // so "today" and the dates on the pages are the same for all of them
             $user->setTimezone(self::TIMEZONE);
             $this->em->persist($user);
         }

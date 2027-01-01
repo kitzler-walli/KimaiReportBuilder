@@ -960,16 +960,49 @@ class ReportBuilderTest extends KernelTestCase
         self::assertSame(170 * 60, $result->root->duration);
     }
 
-    public function testPeriodIsTheDayOfTheViewer(): void
+    #[DataProvider('getServerTimezones')]
+    public function testEntriesBelongToTheDayTheyWereRecordedOn(string $timezone): void
     {
         // entry 6 started on the 2nd of February at 08:30 in New York, which is the 3rd at 02:30 in Auckland
         // entry 7 started on the 3rd of February at 23:30 in Vienna, which is the 4th at 11:30 in Auckland
-        self::assertSame([7], $this->entries($this->settings('2026-02-03', '2026-02-03')));
-        self::assertSame([6], $this->entries($this->settings('2026-02-03', '2026-02-03'), timezone: 'Pacific/Auckland'));
-        self::assertSame([7], $this->entries($this->settings('2026-02-04', '2026-02-04'), timezone: 'Pacific/Auckland'));
+        // wherever the viewer lives, they stay on the 2nd and the 3rd
+        self::assertSame([6], $this->entries($this->settings('2026-02-02', '2026-02-02'), timezone: $timezone));
+        self::assertSame([7], $this->entries($this->settings('2026-02-03', '2026-02-03'), timezone: $timezone));
+        self::assertSame([], $this->entries($this->settings('2026-02-04', '2026-02-04'), timezone: $timezone));
+        self::assertSame([1, 2, 3, 4, 5], $this->entries($this->settings('2026-01-01', '2026-01-31'), timezone: $timezone));
 
-        $result = $this->build($this->settings('2026-02-03', '2026-02-03'), timezone: 'Pacific/Auckland');
-        self::assertSame('Pacific/Auckland', $result->begin->getTimezone()->getName());
+        $result = $this->build($this->settings('2026-02-03', '2026-02-03'), timezone: $timezone);
+        self::assertSame($timezone, $result->begin->getTimezone()->getName());
+    }
+
+    public function testDaysOfAReportNeverLieOutsideItsPeriod(): void
+    {
+        // recorded far east and far west of the viewer, around midnight at both ends of a week
+        $data = $this->data;
+        $data->entries[10] = $data->entry($data->susan, $data->alpha, $data->development, '2026-03-02 00:10', 30, 0, 0, true, false, [], null, 'Pacific/Kiritimati');
+        $data->entries[11] = $data->entry($data->susan, $data->alpha, $data->development, '2026-03-08 23:40', 30, 0, 0, true, false, [], null, 'Pacific/Pago_Pago');
+        $data->entries[12] = $data->entry($data->susan, $data->alpha, $data->development, '2026-03-01 23:50', 30, 0, 0, true, false, [], null, 'Pacific/Pago_Pago');
+        $data->entries[13] = $data->entry($data->susan, $data->alpha, $data->development, '2026-03-09 00:05', 30, 0, 0, true, false, [], null, 'Pacific/Kiritimati');
+        $data->entries[14] = $data->entry($data->susan, $data->alpha, $data->development, '2026-03-05 07:00', 30, 0, 0, true, false, [], null, 'Asia/Tokyo');
+        $data->entries[15] = $data->entry($data->susan, $data->alpha, $data->development, '2026-03-05 06:00', 30, 0, 0, true, false, [], null, 'America/New_York');
+        $data->flush();
+
+        foreach (['Europe/Vienna', 'Pacific/Kiritimati', 'Pacific/Pago_Pago'] as $timezone) {
+            $settings = $this->settings('2026-03-02', '2026-03-08');
+            $settings->groups = ['day'];
+            $settings->showEntries = true;
+            $result = $this->build($settings, timezone: $timezone);
+
+            self::assertSame(['Mon, Mar 2, 2026' => 30, 'Thu, Mar 5, 2026' => 60, 'Sun, Mar 8, 2026' => 30], $this->minutes($result->root), $timezone);
+            // within a day the entries are listed by the time that is shown for them
+            $thursday = $this->child($result->root, 'Thu, Mar 5, 2026')->entries;
+            self::assertSame(['06:00', '07:00'], array_column($thursday, 'from'), $timezone);
+
+            $settings->groups = ['week'];
+            self::assertCount(1, $this->build($settings, timezone: $timezone)->root->children, $timezone);
+            $settings->groups = ['month'];
+            self::assertSame(['March 2026' => 120], $this->minutes($this->build($settings, timezone: $timezone)->root), $timezone);
+        }
     }
 
     // ------------------------------------------------------------------ what a viewer may see
