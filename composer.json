@@ -5,10 +5,20 @@
     "version": "1.0.0",
     "keywords": ["kimai", "kimai-plugin"],
     "license": "MIT",
+    "homepage": "https://github.com/kitzler-walli/ReportBuilderBundle",
+    "support": {
+        "email": "stephan.kitzler-walli@kw.at",
+        "issues": "https://github.com/kitzler-walli/ReportBuilderBundle/issues",
+        "source": "https://github.com/kitzler-walli/ReportBuilderBundle"
+    },
     "authors": [
         {
             "name": "KW software solutions GmbH",
             "homepage": "https://www.kw.at"
+        },
+        {
+            "name": "Stephan Kitzler-Walli",
+            "email": "stephan.kitzler-walli@kw.at"
         }
     ],
     "extra": {

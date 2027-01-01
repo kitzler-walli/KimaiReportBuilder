@@ -24,16 +24,36 @@ costs, profit, the individual entries, a chart). The data is calculated every ti
 | `create_custom_report` | create, edit, duplicate and delete own reports | all |
 | `manage_custom_report` | see, edit and delete the reports of every user | super admin |
 
+## Requirements
+
+- Kimai 2.78.0 or newer
+- No other plugin is needed
+
 ## Installation
 
-Copy the folder to `var/plugins/ReportBuilderBundle`, then run:
+Download the [latest release](https://github.com/kitzler-walli/ReportBuilderBundle/releases) and extract it, or
+clone the repository, so that the plugin ends up in `var/plugins/ReportBuilderBundle/` (the folder must have
+exactly this name):
 
 ```
-bin/console kimai:reload
+cd var/plugins/
+git clone https://github.com/kitzler-walli/ReportBuilderBundle.git
+```
+
+Then rebuild the cache and create the two database tables of the plugin:
+
+```
+bin/console kimai:reload --env=prod
 bin/console kimai:bundle:report-builder:install
 ```
 
-The reports are found under *Reporting › Custom reports*.
+The reports are found under *Reporting › Custom reports*. All roles may open and create reports by default;
+this can be changed on the roles screen, in the block "Custom reports".
+
+## Updating
+
+Replace the folder `var/plugins/ReportBuilderBundle/` with the new version (or `git pull`) and run the two
+commands from the installation again.
 
 ## Notes
 
@@ -65,3 +85,12 @@ vendor/bin/php-cs-fixer fix --config var/plugins/ReportBuilderBundle/.php-cs-fix
 The test run drops and re-creates the database named in `DATABASE_URL`, so never point it at real data.
 Kimai does not load plugins in its test environment; the suite therefore boots `Tests/TestKernel.php`, which
 is Kimai plus this plugin. `Tests/Scenario.php` describes the time entries all expected numbers are based on.
+
+## Support
+
+Please report bugs and ideas in the [issue tracker](https://github.com/kitzler-walli/ReportBuilderBundle/issues).
+Contact: Stephan Kitzler-Walli, KW software solutions GmbH, <stephan.kitzler-walli@kw.at>
+
+## License
+
+MIT, see [LICENSE](LICENSE).
