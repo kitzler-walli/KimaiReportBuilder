@@ -885,6 +885,153 @@ class ReportBuilderTest extends KernelTestCase
         self::assertSame([], $result->root->entries);
     }
 
+    /**
+     * @return iterable<string, array{0: string, 1: string, 2: string, 3: string[]}> group, sort by, order, expected labels
+     */
+    public static function getSortings(): iterable
+    {
+        // users: Anna 91 minutes / 50 revenue, John 170 / 250, tony 165 / 290
+        yield 'users by name' => ['user', 'name', 'asc', ['Anna Smith', 'John Doe', 'tony_teamlead']];
+        yield 'users by name, descending' => ['user', 'name', 'desc', ['tony_teamlead', 'John Doe', 'Anna Smith']];
+        yield 'users by duration' => ['user', 'duration', 'asc', ['Anna Smith', 'tony_teamlead', 'John Doe']];
+        yield 'users by duration, descending' => ['user', 'duration', 'desc', ['John Doe', 'tony_teamlead', 'Anna Smith']];
+        yield 'users by revenue' => ['user', 'revenue', 'asc', ['Anna Smith', 'John Doe', 'tony_teamlead']];
+        yield 'users by revenue, descending' => ['user', 'revenue', 'desc', ['tony_teamlead', 'John Doe', 'Anna Smith']];
+        // projects: Alpha 155, Apollo 121, Bravo 150
+        yield 'projects by duration, descending' => ['project', 'duration', 'desc', ['Alpha', 'Bravo', 'Apollo']];
+        yield 'projects by name, descending' => ['project', 'name', 'desc', ['Bravo', 'Apollo', 'Alpha']];
+        // time: "name" is the date
+        yield 'months' => ['month', 'name', 'asc', ['January 2026', 'February 2026']];
+        yield 'months, latest first' => ['month', 'name', 'desc', ['February 2026', 'January 2026']];
+        yield 'months by duration' => ['month', 'duration', 'asc', ['February 2026', 'January 2026']];
+        yield 'days, latest first' => ['day', 'name', 'desc', ['Tue, Feb 3, 2026', 'Mon, Feb 2, 2026', 'Tue, Jan 20, 2026', 'Mon, Jan 12, 2026', 'Tue, Jan 6, 2026', 'Mon, Jan 5, 2026']];
+        yield 'days by duration, descending' => ['day', 'duration', 'desc', ['Tue, Jan 20, 2026', 'Mon, Jan 5, 2026', 'Tue, Feb 3, 2026', 'Tue, Jan 6, 2026', 'Mon, Jan 12, 2026', 'Mon, Feb 2, 2026']];
+        // yes (345 minutes) comes first, no (81) second
+        yield 'billable' => ['billable', 'name', 'asc', ['1', '0']];
+        yield 'billable, descending' => ['billable', 'name', 'desc', ['0', '1']];
+        yield 'billable by duration' => ['billable', 'duration', 'asc', ['0', '1']];
+        // tags: internal 105, urgent 211, without tag 170
+        yield 'tags by name: without tag at the end' => ['tag', 'name', 'asc', ['internal', 'urgent', '– no tag –']];
+        yield 'tags by name, descending: without tag still at the end' => ['tag', 'name', 'desc', ['urgent', 'internal', '– no tag –']];
+        yield 'tags by duration, descending' => ['tag', 'duration', 'desc', ['urgent', '– no tag –', 'internal']];
+    }
+
+    /**
+     * @param string[] $expected
+     */
+    #[DataProvider('getSortings')]
+    public function testSorting(string $group, string $sortBy, string $order, array $expected): void
+    {
+        $settings = $this->settings();
+        $settings->groups = [$group];
+        $settings->sortBy = $sortBy;
+        $settings->sortOrder = $order;
+
+        $result = $this->build($settings);
+
+        self::assertSame($expected, array_map('strval', array_keys($this->minutes($result->root))));
+        // sorting never changes the numbers
+        self::assertSame(426 * 60, $result->root->duration);
+        self::assertSame(7, $result->root->entryCount);
+    }
+
+    public function testSortingAppliesToEveryLevel(): void
+    {
+        $settings = $this->settings();
+        $settings->groups = ['customer', 'project', 'activity'];
+        $settings->sortBy = ReportSettings::SORT_DURATION;
+
+        $settings->sortOrder = ReportSettings::ORDER_DESC;
+        $root = $this->build($settings)->root;
+        self::assertSame(['Acme' => 276, 'Beta' => 150], $this->minutes($root));
+        self::assertSame(['Alpha' => 155, 'Apollo' => 121], $this->minutes($this->child($root, 'Acme')));
+        self::assertSame(['Development' => 135, 'Meeting' => 20], $this->minutes($this->child($root, 'Acme', 'Alpha')));
+        self::assertSame(['Meeting' => 120, 'Development' => 30], $this->minutes($this->child($root, 'Beta', 'Bravo')));
+
+        $settings->sortOrder = ReportSettings::ORDER_ASC;
+        $root = $this->build($settings)->root;
+        self::assertSame(['Beta' => 150, 'Acme' => 276], $this->minutes($root));
+        self::assertSame(['Apollo' => 121, 'Alpha' => 155], $this->minutes($this->child($root, 'Acme')));
+        self::assertSame(['Meeting' => 20, 'Development' => 135], $this->minutes($this->child($root, 'Acme', 'Alpha')));
+    }
+
+    public function testGroupsWithEqualValuesKeepTheirNaturalOrder(): void
+    {
+        foreach (['Zeta', 'Eta', 'Theta'] as $name) {
+            $customer = $this->data->customer($name, 'EUR', null);
+            $project = $this->data->project('Project of ' . $name, $customer);
+            $this->data->entry($this->data->susan, $project, $this->data->development, '2026-01-15 09:00', 10, 0, 0, true, false);
+        }
+        $this->data->flush();
+
+        $settings = $this->settings();
+        $settings->groups = ['customer'];
+        $settings->sortBy = ReportSettings::SORT_DURATION;
+
+        $settings->sortOrder = ReportSettings::ORDER_DESC;
+        self::assertSame(['Acme', 'Beta', 'Eta', 'Theta', 'Zeta'], array_keys($this->minutes($this->build($settings)->root)));
+
+        $settings->sortOrder = ReportSettings::ORDER_ASC;
+        self::assertSame(['Eta', 'Theta', 'Zeta', 'Beta', 'Acme'], array_keys($this->minutes($this->build($settings)->root)));
+    }
+
+    public function testSortingUsesRoundedDurations(): void
+    {
+        // 5 x 10 minutes are more than 45 minutes, but rounded to the hour they are 5 hours against 1
+        $customer = $this->data->customer('Many short entries', 'EUR', null);
+        $project = $this->data->project('Short', $customer);
+        foreach ([9, 10, 11] as $hour) {
+            $this->data->entry($this->data->susan, $project, $this->data->development, '2026-03-02 ' . $hour . ':00', 10, 0, 0, true, false);
+        }
+        $other = $this->data->customer('One long entry', 'EUR', null);
+        $this->data->entry($this->data->susan, $this->data->project('Long', $other), $this->data->development, '2026-03-02 14:00', 45, 0, 0, true, false);
+        $this->data->flush();
+
+        $settings = $this->settings('2026-03-01', '2026-03-31');
+        $settings->groups = ['customer'];
+        $settings->sortBy = ReportSettings::SORT_DURATION;
+        $settings->sortOrder = ReportSettings::ORDER_DESC;
+
+        self::assertSame(['One long entry' => 45, 'Many short entries' => 30], $this->minutes($this->build($settings)->root));
+
+        $settings->rounding = 60;
+        self::assertSame(['Many short entries' => 180, 'One long entry' => 60], $this->minutes($this->build($settings)->root));
+    }
+
+    public function testSortingByRevenueWorksWithoutShowingIt(): void
+    {
+        $settings = $this->settings();
+        $settings->groups = ['user'];
+        $settings->sortBy = ReportSettings::SORT_REVENUE;
+        $settings->sortOrder = ReportSettings::ORDER_DESC;
+
+        // the super admin may see rates, the report just does not show them
+        $result = $this->build($settings);
+        self::assertFalse($result->hasMoney());
+        self::assertSame(['tony_teamlead', 'John Doe', 'Anna Smith'], array_keys($this->minutes($result->root)));
+    }
+
+    public function testSortingByRevenueIsNotAppliedWithoutPermissionToSeeRates(): void
+    {
+        // three entries of john, with a revenue of 150, 0 and 100
+        $settings = $this->settings();
+        $settings->groups = ['day', 'activity'];
+        $settings->sortBy = ReportSettings::SORT_REVENUE;
+        $settings->sortOrder = ReportSettings::ORDER_DESC;
+        $settings->showRevenue = true;
+
+        // by revenue the 5th of January (150) would come before the 6th (100), for john the order is by date, descending
+        $result = $this->build($settings, $this->data->john);
+        self::assertTrue($result->moneyHidden);
+        self::assertSame(['Tue, Jan 6, 2026', 'Mon, Jan 5, 2026'], array_keys($this->minutes($result->root)));
+        // and within the 5th not "Development" (150) before "Meeting" (0), but by name, descending
+        self::assertSame(['Meeting', 'Development'], array_keys($this->minutes($this->child($result->root, 'Mon, Jan 5, 2026'))));
+
+        // somebody who may see rates gets the order by revenue: the workshop of the 20th (200) first
+        $result = $this->build($settings, $this->data->susan);
+        self::assertSame('Tue, Jan 20, 2026', array_key_first($this->minutes($result->root)));
+    }
+
     public function testGroupsAreSortedNaturallyAndWithoutCase(): void
     {
         foreach (['acme 10', 'Acme 2', 'ACME 1', 'Ärger'] as $name) {

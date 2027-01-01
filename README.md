@@ -74,6 +74,9 @@ commands from the installation again.
   only exist for single customers, projects or activities, are not offered.
 - When grouping by tag, an entry with several tags is counted under each of its tags. Levels above the tag
   level and the grand total count every entry once, so the tag groups can add up to more than the total.
+- Groups are sorted by name (days, weeks, months and years by date), by duration or by revenue, ascending or
+  descending. The sorting applies to every grouping level, and also to the chart and the exports. Sorting by
+  revenue is only applied for people who may see rates.
 - Rounding rounds every entry up to the chosen number of minutes. Only the duration is rounded, revenue and
   costs stay as recorded.
 - At most 2000 individual entries are listed; above that only the groups and totals are shown.

@@ -330,6 +330,38 @@
         <source>report_builder.help.custom_field_text</source>
         <target>contains …</target>
       </trans-unit>
+      <trans-unit id="report_builder.field.sort_by" resname="report_builder.field.sort_by">
+        <source>report_builder.field.sort_by</source>
+        <target>Sort groups by</target>
+      </trans-unit>
+      <trans-unit id="report_builder.field.sort_order" resname="report_builder.field.sort_order">
+        <source>report_builder.field.sort_order</source>
+        <target>Order</target>
+      </trans-unit>
+      <trans-unit id="report_builder.sort.name" resname="report_builder.sort.name">
+        <source>report_builder.sort.name</source>
+        <target>Name or date</target>
+      </trans-unit>
+      <trans-unit id="report_builder.sort.duration" resname="report_builder.sort.duration">
+        <source>report_builder.sort.duration</source>
+        <target>Duration</target>
+      </trans-unit>
+      <trans-unit id="report_builder.sort.revenue" resname="report_builder.sort.revenue">
+        <source>report_builder.sort.revenue</source>
+        <target>Revenue</target>
+      </trans-unit>
+      <trans-unit id="report_builder.order.asc" resname="report_builder.order.asc">
+        <source>report_builder.order.asc</source>
+        <target>Ascending</target>
+      </trans-unit>
+      <trans-unit id="report_builder.order.desc" resname="report_builder.order.desc">
+        <source>report_builder.order.desc</source>
+        <target>Descending</target>
+      </trans-unit>
+      <trans-unit id="report_builder.help.sort" resname="report_builder.help.sort">
+        <source>report_builder.help.sort</source>
+        <target>Applies to every grouping level. Sorting by revenue needs the permission to see rates.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

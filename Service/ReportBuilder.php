@@ -121,7 +121,7 @@ final class ReportBuilder
             $tagMap = ($groupByTag || $settings->showEntries) ? $this->fetchTags($query, $settings, $begin, $end) : [];
 
             $rows = $this->fetchRows($query, $settings, $begin, $end, $settings->showEntries && $settings->showDescriptions);
-            $truncated = $this->aggregate($root, $rows, $groups, $settings, $locale, $showRevenue || $showCost || $showProfit, $tagMap, $tagsCountedTwice);
+            $truncated = $this->aggregate($root, $rows, $groups, $settings, $locale, $showRevenue || $showCost || $showProfit, $canSeeRates, $tagMap, $tagsCountedTwice);
         }
 
         return new ReportResult(
@@ -316,7 +316,7 @@ final class ReportBuilder
      * @param array<int, int[]> $tagMap
      * @return bool whether the single entries had to be dropped because there are too many
      */
-    private function aggregate(ReportGroup $root, iterable $rows, array $groups, ReportSettings $settings, string $locale, bool $withMoney, array $tagMap, bool &$tagsCountedTwice): bool
+    private function aggregate(ReportGroup $root, iterable $rows, array $groups, ReportSettings $settings, string $locale, bool $withMoney, bool $canSeeRates, array $tagMap, bool &$tagsCountedTwice): bool
     {
         $listEntries = $settings->showEntries;
         $truncated = false;
@@ -397,7 +397,9 @@ final class ReportBuilder
         }
 
         $names = $this->loadNames($ids);
-        $this->finish($root, $names, $locale, $withMoney);
+        // sorting by revenue would reveal it to viewers who may not see rates
+        $sortBy = $settings->sortBy === ReportSettings::SORT_REVENUE && !$canSeeRates ? ReportSettings::SORT_NAME : $settings->sortBy;
+        $this->finish($root, $names, $locale, $withMoney, $sortBy, $settings->sortOrder === ReportSettings::ORDER_DESC);
 
         return $truncated;
     }
@@ -529,7 +531,7 @@ final class ReportBuilder
      *
      * @param array<string, array<int, array{name: string, color: ?string, currency?: ?string}>> $names
      */
-    private function finish(ReportGroup $group, array $names, string $locale, bool $withMoney): void
+    private function finish(ReportGroup $group, array $names, string $locale, bool $withMoney, string $sortBy, bool $descending): void
     {
         $currencies = [];
         foreach (array_keys($group->currencies) as $marker) {
@@ -563,27 +565,64 @@ final class ReportBuilder
 
         foreach ($group->children as $child) {
             $this->label($child, $names, $locale);
-            $this->finish($child, $names, $locale, $withMoney);
+            $this->finish($child, $names, $locale, $withMoney, $sortBy, $descending);
         }
 
         if ($group->children !== []) {
-            $first = reset($group->children);
-            if ($first->type === ReportSettings::GROUP_TAG) {
-                // by name, entries without a tag at the end
-                uasort($group->children, static fn (ReportGroup $a, ReportGroup $b) => [$a->key === '0', mb_strtolower($a->label), $a->key] <=> [$b->key === '0', mb_strtolower($b->label), $b->key]);
-            } elseif (\in_array($first->type, [ReportSettings::GROUP_CUSTOMER, ReportSettings::GROUP_PROJECT, ReportSettings::GROUP_ACTIVITY, ReportSettings::GROUP_USER], true)) {
-                uasort($group->children, static function (ReportGroup $a, ReportGroup $b): int {
-                    $byName = strnatcasecmp($a->label, $b->label);
-
-                    // equal names: the older one first
-                    return $byName !== 0 ? $byName : (int) $a->key <=> (int) $b->key;
-                });
-            } elseif (\in_array($first->type, [ReportSettings::GROUP_BILLABLE, ReportSettings::GROUP_EXPORTED], true)) {
-                krsort($group->children, SORT_STRING);
-            } else {
-                ksort($group->children, SORT_STRING);
-            }
+            $this->sort($group, $sortBy, $descending);
         }
+    }
+
+    /**
+     * Sorts the groups below the given one.
+     *
+     * The natural order of a level is by name for customers, projects, activities, users and tags, by date for
+     * days, weeks, months and years, and "yes" before "no". Sorting by duration or revenue keeps that order
+     * for groups with equal values. Entries without tag stay at the end as long as the tags are sorted by name.
+     */
+    private function sort(ReportGroup $group, string $sortBy, bool $descending): void
+    {
+        $first = reset($group->children);
+        if ($first === false) {
+            return;
+        }
+        $type = $first->type;
+
+        if ($type === ReportSettings::GROUP_TAG || \in_array($type, [ReportSettings::GROUP_CUSTOMER, ReportSettings::GROUP_PROJECT, ReportSettings::GROUP_ACTIVITY, ReportSettings::GROUP_USER], true)) {
+            uasort($group->children, static function (ReportGroup $a, ReportGroup $b): int {
+                $byName = strnatcasecmp($a->label, $b->label);
+
+                // equal names: the older one first
+                return $byName !== 0 ? $byName : (int) $a->key <=> (int) $b->key;
+            });
+        } elseif (\in_array($type, [ReportSettings::GROUP_BILLABLE, ReportSettings::GROUP_EXPORTED], true)) {
+            krsort($group->children, SORT_STRING);
+        } else {
+            ksort($group->children, SORT_STRING);
+        }
+
+        if ($sortBy === ReportSettings::SORT_NAME) {
+            if ($descending) {
+                $group->children = array_reverse($group->children, true);
+            }
+            if ($type === ReportSettings::GROUP_TAG && isset($group->children['0'])) {
+                $withoutTag = $group->children['0'];
+                unset($group->children['0']);
+                $group->children['0'] = $withoutTag;
+            }
+
+            return;
+        }
+
+        $position = array_flip(array_keys($group->children));
+        uasort($group->children, static function (ReportGroup $a, ReportGroup $b) use ($sortBy, $descending, $position): int {
+            $byValue = $sortBy === ReportSettings::SORT_REVENUE ? $a->revenue <=> $b->revenue : $a->duration <=> $b->duration;
+            if ($byValue !== 0) {
+                return $descending ? -$byValue : $byValue;
+            }
+
+            return $position[$a->key] <=> $position[$b->key];
+        });
     }
 
     /**

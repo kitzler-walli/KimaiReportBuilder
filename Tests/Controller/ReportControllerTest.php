@@ -422,6 +422,8 @@ class ReportControllerTest extends AbstractControllerBaseTestCase
         self::assertSame('all', $values['saved_report_form[settingsModel][billable]']);
         self::assertSame('all', $values['saved_report_form[settingsModel][exported]']);
         self::assertSame('0', $values['saved_report_form[settingsModel][rounding]']);
+        self::assertSame('name', $values['saved_report_form[settingsModel][sortBy]']);
+        self::assertSame('asc', $values['saved_report_form[settingsModel][sortOrder]']);
         self::assertSame('bar', $values['saved_report_form[settingsModel][chart]']);
         self::assertArrayNotHasKey('saved_report_form[settingsModel][showEntries]', $values);
         self::assertSame('1', $values['saved_report_form[settingsModel][showDescriptions]']);
@@ -460,6 +462,8 @@ class ReportControllerTest extends AbstractControllerBaseTestCase
             'saved_report_form[settingsModel][group3]' => 'tag',
             'saved_report_form[settingsModel][group4]' => 'user',
             'saved_report_form[settingsModel][rounding]' => '15',
+            'saved_report_form[settingsModel][sortBy]' => 'duration',
+            'saved_report_form[settingsModel][sortOrder]' => 'desc',
             'saved_report_form[settingsModel][chart]' => 'pie',
         ]);
 
@@ -486,6 +490,8 @@ class ReportControllerTest extends AbstractControllerBaseTestCase
             'exported' => 'no',
             // the gap and the repeated level are removed
             'groups' => ['user', 'tag'],
+            'sortBy' => 'duration',
+            'sortOrder' => 'desc',
             'showEntries' => true,
             'showDescriptions' => false,
             'showRevenue' => true,
@@ -1000,6 +1006,35 @@ class ReportControllerTest extends AbstractControllerBaseTestCase
         self::assertSame(['internal' => ['1:45'], 'urgent' => ['3:31'], '– no tag –' => ['2:50']], $this->table($client));
         self::assertSame(['7:06'], $this->total($client));
         self::assertStringContainsString('counted under each of their tags', $this->content($client));
+    }
+
+    public function testSortedByDurationDescending(): void
+    {
+        $client = $this->login();
+        $id = $this->report($this->data->susan, 'Top users', ['groups' => ['user', 'project'], 'sortBy' => 'duration', 'sortOrder' => 'desc', 'chart' => 'bar']);
+
+        $this->assertAccessIsGranted($client, '/reporting/builder/' . $id);
+
+        // users and, below them, their projects: the most hours first
+        self::assertSame(
+            ['John Doe' => ['2:50'], 'Alpha' => ['0:45'], 'Apollo' => ['1:01'], 'tony_teamlead' => ['2:45'], 'Bravo' => ['0:30'], 'Anna Smith' => ['1:31']],
+            array_map(static fn (array $cells) => $cells, $this->table($client))
+        );
+        self::assertSame(
+            ['John Doe', 'Alpha', 'Apollo', 'tony_teamlead', 'Bravo', 'Alpha', 'Anna Smith', 'Apollo', 'Bravo'],
+            $client->getCrawler()->filter('table.report-builder-table tbody td.rb-label')->each(static fn ($cell) => trim($cell->text()))
+        );
+        // the chart and the exports use the same order
+        $chart = json_decode((string) $client->getCrawler()->filter('canvas#report-builder-chart')->attr('data-chart'), true);
+        self::assertSame(['John Doe', 'tony_teamlead', 'Anna Smith'], $chart['labels']);
+
+        $this->request($client, '/reporting/builder/' . $id . '/export/csv');
+        self::assertSame(['John Doe', 'John Doe', 'tony_teamlead', 'tony_teamlead', 'Anna Smith', 'Anna Smith'], array_column(\array_slice($this->csv($client), 1), 0));
+
+        $this->assertAccessIsGranted($client, '/reporting/builder/' . $id . '/edit');
+        $values = $client->getCrawler()->filter(self::FORM)->form()->getValues();
+        self::assertSame('duration', $values['saved_report_form[settingsModel][sortBy]']);
+        self::assertSame('desc', $values['saved_report_form[settingsModel][sortOrder]']);
     }
 
     public function testYesNoGroupsAreTranslated(): void

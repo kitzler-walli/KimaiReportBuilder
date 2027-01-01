@@ -83,7 +83,7 @@ class ReportSettingsFormTest extends KernelTestCase
         self::assertSame([
             'dateRange', 'begin', 'end', 'customers', 'projects', 'activities', 'users', 'teams', 'tags', 'billable', 'exported',
             ReportSettingsForm::customFieldName('extra_charge'), ReportSettingsForm::customFieldName('ticket'),
-            'group1', 'group2', 'group3', 'group4',
+            'group1', 'group2', 'group3', 'group4', 'sortBy', 'sortOrder',
             'showEntries', 'showDescriptions', 'showRevenue', 'showCost', 'showProfit', 'rounding', 'chart',
         ], array_keys($form->all()));
     }
@@ -101,6 +101,8 @@ class ReportSettingsFormTest extends KernelTestCase
         self::assertSame(['all', 'yes', 'no'], $this->choices($form, 'exported'));
         self::assertSame(array_map('strval', ReportSettings::ROUNDINGS), $this->choices($form, 'rounding'));
         self::assertSame(['bar', 'pie', 'none'], $this->choices($form, 'chart'));
+        self::assertSame(['name', 'duration', 'revenue'], $this->choices($form, 'sortBy'));
+        self::assertSame(['asc', 'desc'], $this->choices($form, 'sortOrder'));
 
         // tags are offered by name
         $tags = [];
@@ -134,7 +136,7 @@ class ReportSettingsFormTest extends KernelTestCase
         self::assertSame('no', $form->get($extra)->getData());
         self::assertSame('ABC', $form->get($ticket)->getData());
 
-        $base = ['dateRange' => 'this_month', 'billable' => 'all', 'exported' => 'all', 'rounding' => '0', 'chart' => 'bar', 'group1' => 'customer'];
+        $base = ['dateRange' => 'this_month', 'billable' => 'all', 'exported' => 'all', 'rounding' => '0', 'sortBy' => 'name', 'sortOrder' => 'asc', 'chart' => 'bar', 'group1' => 'customer'];
 
         $settings = $this->submit($base + [$extra => 'yes', $ticket => '  ABC-1 ']);
         self::assertSame(['extra_charge' => 'yes', 'ticket' => 'ABC-1'], $settings->customFields);
@@ -198,6 +200,8 @@ class ReportSettingsFormTest extends KernelTestCase
             'showCost' => '1',
             'showProfit' => '1',
             'rounding' => '30',
+            'sortBy' => 'duration',
+            'sortOrder' => 'desc',
             'chart' => 'pie',
         ]);
 
@@ -220,6 +224,8 @@ class ReportSettingsFormTest extends KernelTestCase
         self::assertTrue($settings->showCost);
         self::assertTrue($settings->showProfit);
         self::assertSame(30, $settings->rounding);
+        self::assertSame('duration', $settings->sortBy);
+        self::assertSame('desc', $settings->sortOrder);
         self::assertSame('pie', $settings->chart);
     }
 
@@ -242,14 +248,14 @@ class ReportSettingsFormTest extends KernelTestCase
     #[DataProvider('getGroupInput')]
     public function testGroupFieldsBecomeTheListOfGroups(array $groups, array $expected): void
     {
-        $settings = $this->submit(array_merge(['dateRange' => 'this_month', 'billable' => 'all', 'exported' => 'all', 'rounding' => '0', 'chart' => 'bar'], $groups));
+        $settings = $this->submit(array_merge(['dateRange' => 'this_month', 'billable' => 'all', 'exported' => 'all', 'rounding' => '0', 'sortBy' => 'name', 'sortOrder' => 'asc', 'chart' => 'bar'], $groups));
 
         self::assertSame($expected, $settings->groups);
     }
 
     public function testSubmitWithoutGroupsNeedsEntries(): void
     {
-        $base = ['dateRange' => 'this_month', 'billable' => 'all', 'exported' => 'all', 'rounding' => '0', 'chart' => 'bar'];
+        $base = ['dateRange' => 'this_month', 'billable' => 'all', 'exported' => 'all', 'rounding' => '0', 'sortBy' => 'name', 'sortOrder' => 'asc', 'chart' => 'bar'];
 
         $form = $this->form();
         $form->submit($base);
@@ -271,6 +277,8 @@ class ReportSettingsFormTest extends KernelTestCase
         yield 'unknown filter' => ['billable', 'maybe'];
         yield 'unknown rounding' => ['rounding', '7'];
         yield 'unknown chart' => ['chart', 'line'];
+        yield 'unknown sorting' => ['sortBy', 'cost'];
+        yield 'unknown order' => ['sortOrder', 'random'];
         yield 'unknown customer' => ['customers', [999999]];
         yield 'unknown project' => ['projects', [999999]];
         yield 'unknown user' => ['users', [999999]];
@@ -284,7 +292,7 @@ class ReportSettingsFormTest extends KernelTestCase
     {
         $form = $this->form();
         $form->submit(array_merge(
-            ['dateRange' => 'this_month', 'billable' => 'all', 'exported' => 'all', 'rounding' => '0', 'chart' => 'bar', 'group1' => 'customer'],
+            ['dateRange' => 'this_month', 'billable' => 'all', 'exported' => 'all', 'rounding' => '0', 'sortBy' => 'name', 'sortOrder' => 'asc', 'chart' => 'bar', 'group1' => 'customer'],
             [$field => $value]
         ));
 
@@ -307,7 +315,7 @@ class ReportSettingsFormTest extends KernelTestCase
             'description' => 'Some words',
             'visibility' => 'teams',
             'teams' => [$this->data->blue->getId()],
-            'settingsModel' => ['dateRange' => 'last_week', 'billable' => 'all', 'exported' => 'all', 'rounding' => '0', 'chart' => 'none', 'group1' => 'day'],
+            'settingsModel' => ['dateRange' => 'last_week', 'billable' => 'all', 'exported' => 'all', 'rounding' => '0', 'sortBy' => 'name', 'sortOrder' => 'asc', 'chart' => 'none', 'group1' => 'day'],
         ]);
 
         self::assertTrue($form->isValid(), (string) $form->getErrors(true, true));
@@ -358,7 +366,7 @@ class ReportSettingsFormTest extends KernelTestCase
         $form->submit(array_merge([
             'name' => 'My report',
             'visibility' => 'private',
-            'settingsModel' => ['dateRange' => 'last_week', 'billable' => 'all', 'exported' => 'all', 'rounding' => '0', 'chart' => 'none', 'group1' => 'day'],
+            'settingsModel' => ['dateRange' => 'last_week', 'billable' => 'all', 'exported' => 'all', 'rounding' => '0', 'sortBy' => 'name', 'sortOrder' => 'asc', 'chart' => 'none', 'group1' => 'day'],
         ], $input));
 
         self::assertFalse($form->isValid());
@@ -375,7 +383,7 @@ class ReportSettingsFormTest extends KernelTestCase
         $form->submit([
             'name' => str_repeat('ä', 100),
             'visibility' => 'private',
-            'settingsModel' => ['dateRange' => 'last_week', 'billable' => 'all', 'exported' => 'all', 'rounding' => '0', 'chart' => 'none', 'group1' => 'day'],
+            'settingsModel' => ['dateRange' => 'last_week', 'billable' => 'all', 'exported' => 'all', 'rounding' => '0', 'sortBy' => 'name', 'sortOrder' => 'asc', 'chart' => 'none', 'group1' => 'day'],
         ]);
 
         self::assertTrue($form->isValid(), (string) $form->getErrors(true, true));

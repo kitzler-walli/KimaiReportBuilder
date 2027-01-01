@@ -163,6 +163,25 @@ final class ReportSettingsForm extends AbstractType
             ]);
         }
 
+        $builder
+            ->add('sortBy', ChoiceType::class, [
+                'label' => 'report_builder.field.sort_by',
+                'choices' => [
+                    'report_builder.sort.name' => ReportSettings::SORT_NAME,
+                    'report_builder.sort.duration' => ReportSettings::SORT_DURATION,
+                    'report_builder.sort.revenue' => ReportSettings::SORT_REVENUE,
+                ],
+                'help' => 'report_builder.help.sort',
+            ])
+            ->add('sortOrder', ChoiceType::class, [
+                'label' => 'report_builder.field.sort_order',
+                'choices' => [
+                    'report_builder.order.asc' => ReportSettings::ORDER_ASC,
+                    'report_builder.order.desc' => ReportSettings::ORDER_DESC,
+                ],
+            ])
+        ;
+
         // the four level fields together make up the ordered list of groups
         $builder->addEventListener(FormEvents::POST_SET_DATA, static function (FormEvent $event) use ($customFields): void {
             $settings = $event->getData();

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Sort the groups by name or date, duration or revenue, ascending or descending. The sorting applies to every
+  grouping level, the chart and the exports.
+
 ## 1.1.0
 
 - Filter by custom fields of time entries: yes-no fields with "All / Yes / No", other fields by a text they contain

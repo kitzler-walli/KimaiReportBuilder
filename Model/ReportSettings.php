@@ -74,6 +74,13 @@ final class ReportSettings
 
     public const ROUNDINGS = [0, 1, 5, 6, 10, 15, 30, 60];
 
+    public const SORT_NAME = 'name';
+    public const SORT_DURATION = 'duration';
+    public const SORT_REVENUE = 'revenue';
+
+    public const ORDER_ASC = 'asc';
+    public const ORDER_DESC = 'desc';
+
     #[Assert\Choice(choices: self::RANGES)]
     public string $dateRange = self::RANGE_THIS_MONTH;
     public ?\DateTimeInterface $begin = null;
@@ -111,6 +118,15 @@ final class ReportSettings
      * @var string[]
      */
     public array $groups = [self::GROUP_CUSTOMER, self::GROUP_PROJECT];
+
+    /**
+     * How the groups of every level are sorted. "name" is the natural order of a level:
+     * alphabetical for customers, projects, activities, users and tags, chronological for days, weeks, months and years.
+     */
+    #[Assert\Choice(choices: [self::SORT_NAME, self::SORT_DURATION, self::SORT_REVENUE])]
+    public string $sortBy = self::SORT_NAME;
+    #[Assert\Choice(choices: [self::ORDER_ASC, self::ORDER_DESC])]
+    public string $sortOrder = self::ORDER_ASC;
 
     /** list every single time entry below the innermost group */
     public bool $showEntries = false;

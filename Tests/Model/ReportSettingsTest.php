@@ -50,6 +50,8 @@ class ReportSettingsTest extends TestCase
         self::assertSame([], $sut->teams);
         self::assertSame([], $sut->tags);
         self::assertSame([], $sut->customFields);
+        self::assertSame(ReportSettings::SORT_NAME, $sut->sortBy);
+        self::assertSame(ReportSettings::ORDER_ASC, $sut->sortOrder);
         self::assertSame(ReportSettings::FILTER_ALL, $sut->billable);
         self::assertSame(ReportSettings::FILTER_ALL, $sut->exported);
         self::assertSame([ReportSettings::GROUP_CUSTOMER, ReportSettings::GROUP_PROJECT], $sut->groups);
@@ -169,6 +171,8 @@ class ReportSettingsTest extends TestCase
         yield 'exported' => ['exported', '1'];
         yield 'rounding' => ['rounding', 7];
         yield 'chart' => ['chart', 'line'];
+        yield 'sortBy' => ['sortBy', 'cost'];
+        yield 'sortOrder' => ['sortOrder', 'random'];
     }
 
     #[DataProvider('getInvalidChoices')]
@@ -201,6 +205,15 @@ class ReportSettingsTest extends TestCase
             $sut->billable = $filter;
             $sut->exported = $filter;
             self::assertSame([], $this->validate($sut), $filter);
+        }
+
+        foreach ([ReportSettings::SORT_NAME, ReportSettings::SORT_DURATION, ReportSettings::SORT_REVENUE] as $sortBy) {
+            foreach ([ReportSettings::ORDER_ASC, ReportSettings::ORDER_DESC] as $order) {
+                $sut = new ReportSettings();
+                $sut->sortBy = $sortBy;
+                $sut->sortOrder = $order;
+                self::assertSame([], $this->validate($sut), $sortBy . ' ' . $order);
+            }
         }
 
         foreach ([ReportSettings::CHART_NONE, ReportSettings::CHART_BAR, ReportSettings::CHART_PIE] as $chart) {

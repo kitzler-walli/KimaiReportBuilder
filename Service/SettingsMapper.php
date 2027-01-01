@@ -48,6 +48,8 @@ final class SettingsMapper
             'billable' => $settings->billable,
             'exported' => $settings->exported,
             'groups' => ReportSettings::cleanGroups($settings->groups),
+            'sortBy' => $settings->sortBy,
+            'sortOrder' => $settings->sortOrder,
             'showEntries' => $settings->showEntries,
             'showDescriptions' => $settings->showDescriptions,
             'showRevenue' => $settings->showRevenue,
@@ -86,6 +88,13 @@ final class SettingsMapper
         if (\array_key_exists('groups', $data) && \is_array($data['groups'])) {
             $settings->groups = ReportSettings::cleanGroups($data['groups']);
         }
+
+        $settings->sortBy = $this->choice(
+            $data['sortBy'] ?? null,
+            [ReportSettings::SORT_NAME, ReportSettings::SORT_DURATION, ReportSettings::SORT_REVENUE],
+            ReportSettings::SORT_NAME
+        );
+        $settings->sortOrder = $this->choice($data['sortOrder'] ?? null, [ReportSettings::ORDER_ASC, ReportSettings::ORDER_DESC], ReportSettings::ORDER_ASC);
 
         $settings->showEntries = (bool) ($data['showEntries'] ?? $settings->showEntries);
         $settings->showDescriptions = (bool) ($data['showDescriptions'] ?? $settings->showDescriptions);

@@ -330,6 +330,38 @@
         <source>report_builder.help.custom_field_text</source>
         <target>enthält …</target>
       </trans-unit>
+      <trans-unit id="report_builder.field.sort_by" resname="report_builder.field.sort_by">
+        <source>report_builder.field.sort_by</source>
+        <target>Gruppen sortieren nach</target>
+      </trans-unit>
+      <trans-unit id="report_builder.field.sort_order" resname="report_builder.field.sort_order">
+        <source>report_builder.field.sort_order</source>
+        <target>Reihenfolge</target>
+      </trans-unit>
+      <trans-unit id="report_builder.sort.name" resname="report_builder.sort.name">
+        <source>report_builder.sort.name</source>
+        <target>Name bzw. Datum</target>
+      </trans-unit>
+      <trans-unit id="report_builder.sort.duration" resname="report_builder.sort.duration">
+        <source>report_builder.sort.duration</source>
+        <target>Dauer</target>
+      </trans-unit>
+      <trans-unit id="report_builder.sort.revenue" resname="report_builder.sort.revenue">
+        <source>report_builder.sort.revenue</source>
+        <target>Umsatz</target>
+      </trans-unit>
+      <trans-unit id="report_builder.order.asc" resname="report_builder.order.asc">
+        <source>report_builder.order.asc</source>
+        <target>Aufsteigend</target>
+      </trans-unit>
+      <trans-unit id="report_builder.order.desc" resname="report_builder.order.desc">
+        <source>report_builder.order.desc</source>
+        <target>Absteigend</target>
+      </trans-unit>
+      <trans-unit id="report_builder.help.sort" resname="report_builder.help.sort">
+        <source>report_builder.help.sort</source>
+        <target>Gilt für jede Gruppierungsebene. Die Sortierung nach Umsatz setzt die Berechtigung voraus, Stundensätze zu sehen.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

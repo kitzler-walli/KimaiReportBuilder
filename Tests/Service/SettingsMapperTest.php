@@ -98,6 +98,8 @@ class SettingsMapperTest extends TestCase
             'billable' => 'all',
             'exported' => 'all',
             'groups' => ['customer', 'project'],
+            'sortBy' => 'name',
+            'sortOrder' => 'asc',
             'showEntries' => false,
             'showDescriptions' => true,
             'showRevenue' => false,
@@ -124,6 +126,8 @@ class SettingsMapperTest extends TestCase
         $settings->billable = ReportSettings::FILTER_YES;
         $settings->exported = ReportSettings::FILTER_NO;
         $settings->groups = ['user', 'foo', 'user', 'tag'];
+        $settings->sortBy = ReportSettings::SORT_DURATION;
+        $settings->sortOrder = ReportSettings::ORDER_DESC;
         $settings->showEntries = true;
         $settings->showDescriptions = false;
         $settings->showRevenue = true;
@@ -150,6 +154,8 @@ class SettingsMapperTest extends TestCase
             'billable' => 'yes',
             'exported' => 'no',
             'groups' => ['user', 'tag'],
+            'sortBy' => 'duration',
+            'sortOrder' => 'desc',
             'showEntries' => true,
             'showDescriptions' => false,
             'showRevenue' => true,
@@ -261,6 +267,8 @@ class SettingsMapperTest extends TestCase
             'billable' => 'yes',
             'exported' => 'no',
             'groups' => ['user', 'tag', 'month', 'day'],
+            'sortBy' => 'revenue',
+            'sortOrder' => 'desc',
             'showEntries' => true,
             'showDescriptions' => false,
             'showRevenue' => true,
@@ -316,6 +324,12 @@ class SettingsMapperTest extends TestCase
         yield 'billable as boolean' => [['billable' => true], 'billable', 'all'];
         yield 'unknown exported' => [['exported' => 1], 'exported', 'all'];
         yield 'unknown chart' => [['chart' => 'line'], 'chart', 'bar'];
+        yield 'unknown sorting' => [['sortBy' => 'cost'], 'sortBy', 'name'];
+        yield 'sorting is no text' => [['sortBy' => 1], 'sortBy', 'name'];
+        yield 'unknown order' => [['sortOrder' => 'DESC'], 'sortOrder', 'asc'];
+        yield 'order is null' => [['sortOrder' => null], 'sortOrder', 'asc'];
+        yield 'sorting is restored' => [['sortBy' => 'duration'], 'sortBy', 'duration'];
+        yield 'order is restored' => [['sortOrder' => 'desc'], 'sortOrder', 'desc'];
         yield 'chart is null' => [['chart' => null], 'chart', 'bar'];
         yield 'unknown rounding' => [['rounding' => 7], 'rounding', 0];
         yield 'rounding as string' => [['rounding' => '15'], 'rounding', 0];
