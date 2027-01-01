@@ -6,6 +6,12 @@ A report is a saved definition: which time entries (period, customers, projects,
 tags, billable, exported), how they are grouped (up to four nested levels) and what is shown (revenue, internal
 costs, profit, the individual entries, a chart). The data is calculated every time the report is opened.
 
+![A report with chart, grouped by customer and project](screenshots/view.webp)
+
+| Grouped by month and billable | Report settings | List of reports |
+|---|---|---|
+| ![Report grouped by month](screenshots/months.webp) | ![Settings of a report](screenshots/edit.webp) | ![List of saved reports](screenshots/list.webp) |
+
 ## Who sees what
 
 - Sharing a report (with selected teams or all users) shares the **definition** only.
