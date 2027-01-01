@@ -1,9 +1,17 @@
 <?php
 
+/*
+ * This file is part of the "ReportBuilderBundle" for Kimai.
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
 namespace KimaiPlugin\ReportBuilderBundle\Service;
 
 use App\Timesheet\DateTimeFactory;
 use KimaiPlugin\ReportBuilderBundle\Model\ReportSettings;
+use Psr\Clock\ClockInterface;
 
 /**
  * Turns a date range setting ("last month") into concrete begin and end dates, in the timezone
@@ -11,6 +19,10 @@ use KimaiPlugin\ReportBuilderBundle\Model\ReportSettings;
  */
 final class DateRangeResolver
 {
+    public function __construct(private readonly ?ClockInterface $clock = null)
+    {
+    }
+
     /**
      * @param int $offset moves the period: -1 is the period before, 1 the one after (a month for "this month",
      *                    a week for "this week", the own length for fixed dates, ...)
@@ -18,6 +30,13 @@ final class DateRangeResolver
      */
     public function resolve(string $range, ?\DateTimeInterface $begin, ?\DateTimeInterface $end, DateTimeFactory $factory, int $offset = 0): array
     {
+        $known = \in_array($range, ReportSettings::RANGES, true);
+        $complete = $range !== ReportSettings::RANGE_CUSTOM || ($begin !== null && $end !== null);
+        if (!$known || !$complete) {
+            // unknown or incomplete settings are shown, and stepped through, as "this month"
+            $range = ReportSettings::RANGE_THIS_MONTH;
+        }
+
         [$from, $to] = $this->resolveBase($range, $begin, $end, $factory);
 
         if ($offset === 0) {
@@ -65,7 +84,9 @@ final class DateRangeResolver
      */
     private function resolveBase(string $range, ?\DateTimeInterface $begin, ?\DateTimeInterface $end, DateTimeFactory $factory): array
     {
-        $today = $factory->create('today');
+        $today = $this->clock === null
+            ? $factory->create('today')
+            : \DateTimeImmutable::createFromInterface($this->clock->now())->setTimezone($factory->getTimezone())->setTime(0, 0, 0);
 
         switch ($range) {
             case ReportSettings::RANGE_TODAY:
@@ -112,20 +133,19 @@ final class DateRangeResolver
                 return $this->days($factory, $today->modify('-29 days'), $today);
 
             case ReportSettings::RANGE_CUSTOM:
-                if ($begin !== null && $end !== null) {
-                    // stored as plain dates: take the calendar day, not the instant
-                    $from = $today->setDate((int) $begin->format('Y'), (int) $begin->format('n'), (int) $begin->format('j'));
-                    $to = $today->setDate((int) $end->format('Y'), (int) $end->format('n'), (int) $end->format('j'));
-                    if ($from > $to) {
-                        [$from, $to] = [$to, $from];
-                    }
-
-                    return $this->days($factory, $from, $to);
+                // resolve() only passes complete periods
+                \assert($begin !== null && $end !== null);
+                // stored as plain dates: take the calendar day, not the instant
+                $from = $today->setDate((int) $begin->format('Y'), (int) $begin->format('n'), (int) $begin->format('j'));
+                $to = $today->setDate((int) $end->format('Y'), (int) $end->format('n'), (int) $end->format('j'));
+                if ($from > $to) {
+                    [$from, $to] = [$to, $from];
                 }
-                break;
+
+                return $this->days($factory, $from, $to);
         }
 
-        // "this month" is also the fallback for unknown or incomplete settings
+        // "this month"
         $first = $today->modify('first day of this month');
 
         return $this->days($factory, $first, $first->modify('last day of this month'));

@@ -96,7 +96,8 @@
         <div class="card mb-3">
             <div class="card-body">
                 <div style="position: relative; height: {{ chart.type == 'pie' ? '340px' : '300px' }};">
-                    <canvas id="report-builder-chart"></canvas>
+                    {# the data is passed as an escaped attribute: names of customers, projects, ... must never become part of a script #}
+                    <canvas id="report-builder-chart" data-chart="{{ chart|merge({'yes': 'yes'|trans, 'no': 'no'|trans, 'title': 'report_builder.column.hours'|trans})|json_encode }}"></canvas>
                 </div>
             </div>
         </div>
@@ -192,26 +193,24 @@
             toggle();
 
             {% if chart is not null and not result.empty %}
-            const labels = {{ chart.labels|json_encode|raw }};
-            const hours = {{ chart.hours|json_encode|raw }};
-            const given = {{ chart.colors|json_encode|raw }};
-            const yesNo = { '1': {{ 'yes'|trans|json_encode|raw }}, '0': {{ 'no'|trans|json_encode|raw }} };
-            const groupType = {{ chart.groupType|json_encode|raw }};
+            const canvas = document.getElementById('report-builder-chart');
+            const chart = JSON.parse(canvas.dataset.chart);
+            const yesNo = { '1': chart.yes, '0': chart.no };
             const palette = ['#206bc4', '#2fb344', '#f59f00', '#d63939', '#ae3ec9', '#17a2b8', '#f76707', '#74b816', '#4263eb', '#d6336c', '#0ca678', '#667382'];
-            const shown = labels.map(function (label) {
-                return (groupType === 'billable' || groupType === 'exported') ? (yesNo[label] || label) : label;
+            const shown = chart.labels.map(function (label) {
+                return (chart.groupType === 'billable' || chart.groupType === 'exported') ? (yesNo[label] || label) : label;
             });
-            const colors = given.map(function (color, index) {
+            const colors = chart.colors.map(function (color, index) {
                 return color || palette[index % palette.length];
             });
-            const isPie = {{ (chart.type == 'pie')|json_encode|raw }};
-            new Chart(document.getElementById('report-builder-chart').getContext('2d'), {
+            const isPie = chart.type === 'pie';
+            new Chart(canvas.getContext('2d'), {
                 type: isPie ? 'doughnut' : 'bar',
                 data: {
                     labels: shown,
                     datasets: [{
-                        label: {{ 'report_builder.column.hours'|trans|json_encode|raw }},
-                        data: hours,
+                        label: chart.title,
+                        data: chart.hours,
                         backgroundColor: colors
                     }]
                 },

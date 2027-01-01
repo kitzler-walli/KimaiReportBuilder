@@ -48,3 +48,20 @@ The reports are found under *Reporting › Custom reports*.
   costs stay as recorded.
 - At most 2000 individual entries are listed; above that only the groups and totals are shown.
 - Exports: XLSX, CSV (semicolon separated, decimal separator of the user's language) and PDF.
+- A period covers the days of the person looking at the report, in his or her timezone. Entries are grouped by
+  the date they were recorded on.
+
+## Tests
+
+The plugin has its own test suite. It needs a Kimai installation with the development dependencies
+(`composer install`) and a test database, configured as for the tests of Kimai itself. From the Kimai root:
+
+```
+vendor/bin/phpunit -c var/plugins/ReportBuilderBundle/phpunit.xml.dist
+vendor/bin/phpstan analyse -c var/plugins/ReportBuilderBundle/phpstan.neon var/plugins/ReportBuilderBundle
+vendor/bin/php-cs-fixer fix --config var/plugins/ReportBuilderBundle/.php-cs-fixer.dist.php
+```
+
+The test run drops and re-creates the database named in `DATABASE_URL`, so never point it at real data.
+Kimai does not load plugins in its test environment; the suite therefore boots `Tests/TestKernel.php`, which
+is Kimai plus this plugin. `Tests/Scenario.php` describes the time entries all expected numbers are based on.

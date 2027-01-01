@@ -1,5 +1,12 @@
 <?php
 
+/*
+ * This file is part of the "ReportBuilderBundle" for Kimai.
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
 namespace KimaiPlugin\ReportBuilderBundle\Service;
 
 use App\Entity\Activity;
@@ -349,7 +356,7 @@ final class ReportBuilder
             try {
                 $timezone = new \DateTimeZone($row['timezone']);
             } catch (\Exception) {
-                $timezone = null;
+                // an unknown timezone: the times are shown as they are stored
             }
         }
 
@@ -502,7 +509,12 @@ final class ReportBuilder
                 // by name, entries without a tag at the end
                 uasort($group->children, static fn (ReportGroup $a, ReportGroup $b) => [$a->key === '0', mb_strtolower($a->label), $a->key] <=> [$b->key === '0', mb_strtolower($b->label), $b->key]);
             } elseif (\in_array($first->type, [ReportSettings::GROUP_CUSTOMER, ReportSettings::GROUP_PROJECT, ReportSettings::GROUP_ACTIVITY, ReportSettings::GROUP_USER], true)) {
-                uasort($group->children, static fn (ReportGroup $a, ReportGroup $b) => strnatcasecmp($a->label, $b->label) ?: strcmp($a->key, $b->key));
+                uasort($group->children, static function (ReportGroup $a, ReportGroup $b): int {
+                    $byName = strnatcasecmp($a->label, $b->label);
+
+                    // equal names: the older one first
+                    return $byName !== 0 ? $byName : (int) $a->key <=> (int) $b->key;
+                });
             } elseif (\in_array($first->type, [ReportSettings::GROUP_BILLABLE, ReportSettings::GROUP_EXPORTED], true)) {
                 krsort($group->children, SORT_STRING);
             } else {
@@ -529,7 +541,8 @@ final class ReportBuilder
                 break;
 
             case ReportSettings::GROUP_MONTH:
-                $date = \DateTimeImmutable::createFromFormat('!Y-m', $group->key);
+                // in UTC like the formatter, otherwise the month moves for servers and users east of Greenwich
+                $date = \DateTimeImmutable::createFromFormat('!Y-m', $group->key, new \DateTimeZone('UTC'));
                 $formatter = new \IntlDateFormatter($locale, \IntlDateFormatter::NONE, \IntlDateFormatter::NONE, 'UTC', null, 'LLLL y');
                 $formatted = $date === false ? false : $formatter->format($date);
                 $group->label = $formatted === false ? $group->key : $formatted;

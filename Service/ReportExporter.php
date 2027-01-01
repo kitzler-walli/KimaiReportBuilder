@@ -1,5 +1,12 @@
 <?php
 
+/*
+ * This file is part of the "ReportBuilderBundle" for Kimai.
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
 namespace KimaiPlugin\ReportBuilderBundle\Service;
 
 use KimaiPlugin\ReportBuilderBundle\Model\ReportGroup;
@@ -168,7 +175,8 @@ final class ReportExporter
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
         // sheet titles are limited to 31 characters and must not contain some special characters
-        $sheet->setTitle(mb_substr(str_replace(['*', ':', '/', '\\', '?', '[', ']'], ' ', $title), 0, 31) ?: 'Report');
+        $sheetTitle = mb_substr(str_replace(['*', ':', '/', '\\', '?', '[', ']'], ' ', $title), 0, 31);
+        $sheet->setTitle($sheetTitle === '' ? 'Report' : $sheetTitle);
 
         foreach ($table['header'] as $column => $label) {
             $sheet->setCellValueExplicit([$column + 1, 1], $label, DataType::TYPE_STRING);
@@ -188,7 +196,7 @@ final class ReportExporter
         }
 
         foreach ($table['numeric'] as $column) {
-            $sheet->getStyle([$column + 1, 2, $column + 1, max(2, $line)])->getNumberFormat()->setFormatCode('0.00');
+            $sheet->getStyle([$column + 1, 2, $column + 1, max(2, $line - 1)])->getNumberFormat()->setFormatCode('0.00');
         }
         foreach (array_keys($table['header']) as $column) {
             $sheet->getColumnDimensionByColumn($column + 1)->setAutoSize(true);

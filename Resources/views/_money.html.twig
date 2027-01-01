@@ -2,5 +2,5 @@
 {%- if currency is not null -%}
     {{ value|money(currency) }}
 {%- else -%}
-    {{ value|amount }}
+    {{ value|money }}
 {%- endif -%}

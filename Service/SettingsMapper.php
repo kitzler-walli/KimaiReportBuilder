@@ -1,5 +1,12 @@
 <?php
 
+/*
+ * This file is part of the "ReportBuilderBundle" for Kimai.
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
 namespace KimaiPlugin\ReportBuilderBundle\Service;
 
 use App\Entity\Activity;
@@ -122,10 +129,10 @@ final class SettingsMapper
             return [];
         }
 
-        $ids = array_values(array_unique(array_filter(array_map(
-            static fn ($id) => is_numeric($id) ? (int) $id : 0,
-            $ids
-        ))));
+        $ids = array_values(array_unique(array_filter(
+            array_map(static fn ($id) => is_numeric($id) ? (int) $id : 0, $ids),
+            static fn (int $id) => $id > 0
+        )));
 
         if ($ids === []) {
             return [];

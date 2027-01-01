@@ -1,5 +1,12 @@
 <?php
 
+/*
+ * This file is part of the "ReportBuilderBundle" for Kimai.
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
 namespace KimaiPlugin\ReportBuilderBundle\Form;
 
 use App\Entity\Tag;
@@ -143,7 +150,8 @@ final class ReportSettingsForm extends AbstractType
                 $groups[] = $event->getForm()->get('group' . $level)->getData();
             }
             $settings->groups = ReportSettings::cleanGroups($groups);
-        });
+            // before the validation, which is a listener of the same event
+        }, 10);
 
         $builder
             ->add('showEntries', CheckboxType::class, [

@@ -1,5 +1,12 @@
 <?php
 
+/*
+ * This file is part of the "ReportBuilderBundle" for Kimai.
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
 namespace KimaiPlugin\ReportBuilderBundle\Model;
 
 /**
@@ -14,7 +21,7 @@ final class ReportGroup
     public int $entryCount = 0;
     /** @var array<string, true> currencies of all entries in this group */
     public array $currencies = [];
-    /** @var array<string, ReportGroup> */
+    /** @var array<int|string, ReportGroup> by group key; PHP turns numeric keys like "12" into integers */
     public array $children = [];
     /** @var array<int, array<string, mixed>> */
     public array $entries = [];
