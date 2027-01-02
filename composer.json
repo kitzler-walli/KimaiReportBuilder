@@ -2,7 +2,7 @@
     "name": "kw-software/report-builder-bundle",
     "description": "Build, save and share your own time reports: free filters, nested grouping, charts and exports",
     "type": "kimai-plugin",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "keywords": ["kimai", "kimai-plugin"],
     "license": "MIT",
     "homepage": "https://github.com/kitzler-walli/KimaiReportBuilder",

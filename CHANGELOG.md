@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1
+
+- Fixed dates: the begin and end of a report could not be entered in the report settings. The fields now use the
+  date picker of Kimai with the date format of the user.
+
 ## 1.2.0
 
 - Sort the groups by name or date, duration or revenue, ascending or descending. The sorting applies to every

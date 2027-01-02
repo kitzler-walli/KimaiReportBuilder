@@ -445,8 +445,8 @@ class ReportControllerTest extends AbstractControllerBaseTestCase
             'saved_report_form[description]' => 'Everything for one customer',
             'saved_report_form[visibility]' => 'all',
             'saved_report_form[settingsModel][dateRange]' => 'custom',
-            'saved_report_form[settingsModel][begin]' => '2026-01-01',
-            'saved_report_form[settingsModel][end]' => '2026-01-31',
+            'saved_report_form[settingsModel][begin]' => '1/1/2026',
+            'saved_report_form[settingsModel][end]' => '1/31/2026',
             'saved_report_form[settingsModel][customers]' => [$this->data->acme->getId()],
             'saved_report_form[settingsModel][projects]' => [$this->data->alpha->getId(), $this->data->apollo->getId()],
             'saved_report_form[settingsModel][activities]' => [$this->data->development->getId()],
@@ -542,11 +542,11 @@ class ReportControllerTest extends AbstractControllerBaseTestCase
             'This value should not be blank',
         ];
         yield 'own period without end' => [
-            ['saved_report_form[name]' => 'X', 'saved_report_form[settingsModel][dateRange]' => 'custom', 'saved_report_form[settingsModel][begin]' => '2026-01-01'],
+            ['saved_report_form[name]' => 'X', 'saved_report_form[settingsModel][dateRange]' => 'custom', 'saved_report_form[settingsModel][begin]' => '1/1/2026'],
             'This value should not be blank',
         ];
         yield 'end before begin' => [
-            ['saved_report_form[name]' => 'X', 'saved_report_form[settingsModel][dateRange]' => 'custom', 'saved_report_form[settingsModel][begin]' => '2026-02-01', 'saved_report_form[settingsModel][end]' => '2026-01-01'],
+            ['saved_report_form[name]' => 'X', 'saved_report_form[settingsModel][dateRange]' => 'custom', 'saved_report_form[settingsModel][begin]' => '2/1/2026', 'saved_report_form[settingsModel][end]' => '1/1/2026'],
             'The end date must not be earlier than the start date.',
         ];
     }
@@ -673,8 +673,8 @@ class ReportControllerTest extends AbstractControllerBaseTestCase
         self::assertSame('Before', $values['saved_report_form[name]']);
         self::assertSame('Old text', $values['saved_report_form[description]']);
         self::assertSame('custom', $values['saved_report_form[settingsModel][dateRange]']);
-        self::assertSame('2026-01-01', $values['saved_report_form[settingsModel][begin]']);
-        self::assertSame('2026-02-28', $values['saved_report_form[settingsModel][end]']);
+        self::assertSame('1/1/2026', $values['saved_report_form[settingsModel][begin]']);
+        self::assertSame('2/28/2026', $values['saved_report_form[settingsModel][end]']);
         self::assertSame([(string) $this->data->acme->getId()], $values['saved_report_form[settingsModel][customers]']);
         self::assertSame([(string) $this->data->urgent->getId()], $values['saved_report_form[settingsModel][tags]']);
         self::assertSame('user', $values['saved_report_form[settingsModel][group1]']);

@@ -12,6 +12,7 @@ namespace KimaiPlugin\ReportBuilderBundle\Form;
 use App\Entity\Tag;
 use App\Form\Type\ActivityType;
 use App\Form\Type\CustomerType;
+use App\Form\Type\DatePickerType;
 use App\Form\Type\ProjectType;
 use App\Form\Type\TeamType;
 use App\Form\Type\UserType;
@@ -23,7 +24,6 @@ use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
-use Symfony\Component\Form\Extension\Core\Type\DateType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormEvent;
@@ -75,15 +75,15 @@ final class ReportSettingsForm extends AbstractType
                 'label' => 'report_builder.field.date_range',
                 'choices' => $ranges,
             ])
-            ->add('begin', DateType::class, [
+            // the date picker of Kimai: its theme binds the picker with the format of the locale to every date field,
+            // which a plain HTML5 date input silently refuses (it only takes Y-m-d)
+            ->add('begin', DatePickerType::class, [
                 'label' => 'begin',
-                'widget' => 'single_text',
                 'input' => 'datetime_immutable',
                 'required' => false,
             ])
-            ->add('end', DateType::class, [
+            ->add('end', DatePickerType::class, [
                 'label' => 'end',
-                'widget' => 'single_text',
                 'input' => 'datetime_immutable',
                 'required' => false,
             ])

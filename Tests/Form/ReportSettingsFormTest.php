@@ -177,12 +177,24 @@ class ReportSettingsFormTest extends KernelTestCase
         }
     }
 
+    public function testDatesAreTextFieldsForTheDatePicker(): void
+    {
+        $view = $this->form(new ReportSettings())->createView();
+
+        foreach (['begin', 'end'] as $field) {
+            // not "date": the browser drops every value in the format of the locale from a HTML5 date input
+            self::assertSame('text', $view[$field]->vars['type'] ?? 'text');
+            self::assertContains('date', $view[$field]->vars['block_prefixes']);
+        }
+    }
+
     public function testSubmit(): void
     {
         $settings = $this->submit([
             'dateRange' => 'custom',
-            'begin' => '2026-01-05',
-            'end' => '2026-02-06',
+            // in the format of the locale, as the date picker of Kimai writes it
+            'begin' => '1/5/2026',
+            'end' => '2/6/2026',
             'customers' => [$this->data->acme->getId(), $this->data->beta->getId()],
             'projects' => [$this->data->alpha->getId()],
             'activities' => [$this->data->meeting->getId()],
